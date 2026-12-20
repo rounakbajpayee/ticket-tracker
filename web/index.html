@@ -1,0 +1,2436 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Ticket Tracker</title>
+  <script>
+    try {
+      const savedTheme = localStorage.getItem("ticket_tracker_theme");
+      if (savedTheme === "dark" || savedTheme === "light") {
+        document.documentElement.setAttribute("data-theme", savedTheme);
+      }
+    } catch (_) {}
+  </script>
+  <link rel="stylesheet" href="font.css" />
+  <link rel="stylesheet" href="/static/styles.css" />
+  <style id="ui-config-vars"></style>
+</head>
+<body>
+  <section class="auth-gate" id="auth-gate" hidden aria-label="Sign in">
+    <div class="auth-card">
+      <div class="auth-card-head">
+        <h1 class="brand-title ts-title" id="auth-title">Ticket Tracker</h1>
+        <span class="chip" id="auth-provider-chip">Gitea OAuth</span>
+      </div>
+      <div class="err-box" id="auth-error-box" hidden>
+        <span id="auth-error-text"></span>
+      </div>
+      <a class="ts-button auth-btn" id="auth-login-btn" href="/auth/login">Sign in with Gitea</a>
+    </div>
+  </section>
+
+  <div class="app-shell" id="app-shell" data-mobile-view="list">
+    <header class="top-bar">
+      <div class="brand-group">
+        <h1 class="brand-title ts-title">
+          <a class="brand-home-link" id="page-title" href="/" aria-label="Ticket Tracker — return to home view">Ticket Tracker</a>
+        </h1>
+        <span class="brand-subtitle" id="page-subtitle" hidden></span>
+        <span class="status-pill is-error" id="connection-pill" hidden>
+          <span class="status-dot" aria-hidden="true"></span>
+          <span id="connection-text">Gitea error</span>
+        </span>
+      </div>
+
+      <div class="top-controls">
+        <button type="button" class="btn-ghost" id="logout-btn" hidden></button>
+        <button type="button" class="btn-ghost" id="refresh-btn">Refresh</button>
+        <button type="button" class="btn-ghost" id="settings-btn" aria-label="Open Settings">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+            <circle cx="12" cy="12" r="3"></circle>
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+          </svg>
+          <span>Settings</span>
+        </button>
+        <button type="button" class="btn-ghost" id="theme-toggle" aria-label="Toggle color theme">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+            <circle cx="12" cy="12" r="4"></circle>
+            <path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41m11.32-11.32 1.41-1.41"></path>
+          </svg>
+          <span id="theme-label">Dark</span>
+        </button>
+        <button type="button" class="ts-button" id="new-ticket-btn">+ New ticket</button>
+      </div>
+    </header>
+
+    <section class="monitor-card" id="monitor-card" aria-label="Repository and triage stage monitor">
+      <div class="monitor-head">
+        <div class="monitor-head-left">
+          <span class="panel-title">Monitor strip</span>
+          <span class="muted-meta num" id="monitor-summary">0 items</span>
+          <span class="active-slice-pill" id="active-slice-pill" hidden>
+            <span id="active-slice-text"></span>
+            <button type="button" class="active-slice-clear" id="clear-slice-btn" aria-label="Clear monitor filter">×</button>
+          </span>
+        </div>
+        <div style="display:inline-flex; align-items:center; gap:10px;">
+          <div class="legend-inline" aria-label="Heatmap legend">
+            <span class="legend-item"><span class="swatch"></span><span>0</span></span>
+            <span class="legend-item"><span class="swatch is-active"></span><span>Active</span></span>
+            <span class="legend-item"><span class="swatch is-stale"></span><span>Stale ▲</span></span>
+          </div>
+          <button type="button" class="btn-ghost" id="toggle-monitor-btn" aria-expanded="true" style="min-height:28px; padding:2px 9px; font-size:12px;">Hide grid</button>
+        </div>
+      </div>
+
+      <div class="monitor-body" id="monitor-body">
+        <div class="kpi-grid" id="kpi-grid" role="group" aria-label="Queue counters"></div>
+        <div class="heatmap-wrap">
+          <div class="heatmap-grid" id="heatmap-grid" role="grid" aria-label="Repositories by triage stage"></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="filter-bar" aria-label="Queue filters">
+      <div class="search-wrap">
+        <svg class="search-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+          <circle cx="11" cy="11" r="7"></circle>
+          <path d="m20 20-3.5-3.5"></path>
+        </svg>
+        <input class="search-input" id="search-input" type="search" placeholder="Search #id, title, repo…" aria-label="Search tickets" />
+        <button type="button" class="search-clear" id="search-clear-btn" aria-label="Clear search" hidden>×</button>
+      </div>
+
+      <select class="filter-select" id="repo-filter" aria-label="Filter by repository">
+        <option value="all">All repos</option>
+      </select>
+
+      <select class="filter-select" id="stage-filter" aria-label="Filter by triage stage">
+        <option value="all">All stages</option>
+      </select>
+
+      <select class="filter-select" id="type-filter" aria-label="Filter by ticket type">
+        <option value="all">All types</option>
+        <option value="bug">Bug</option>
+        <option value="feature">Feature</option>
+        <option value="new-idea">New idea</option>
+      </select>
+
+      <button type="button" class="btn-ghost" id="clear-filters-btn" hidden style="min-height:32px; padding:4px 9px; font-size:12px;">Clear filters</button>
+    </section>
+
+    <main class="workspace" id="workspace">
+      <section class="panel queue-panel" aria-label="Unified queue">
+        <div class="panel-head">
+          <div class="panel-head-left">
+            <span class="panel-title">Queue</span>
+            <span class="muted-meta num" id="queue-count-label">0 items</span>
+          </div>
+          <select class="sort-select" id="sort-select" aria-label="Sort queue">
+            <option value="stale_first">Stale first</option>
+            <option value="newest_first">Newest first</option>
+            <option value="oldest_first">Oldest first</option>
+            <option value="recently_updated">Recently updated</option>
+          </select>
+        </div>
+        <div class="queue-list" id="queue-list" role="region" aria-label="Filtered tickets"></div>
+      </section>
+
+      <section class="panel detail-panel" aria-label="Ticket inspector and composer">
+        <div class="panel-head">
+          <div class="panel-head-left">
+            <button type="button" class="btn-ghost mobile-back-btn" id="mobile-back-btn" style="min-height:30px; padding:3px 9px;">← Queue</button>
+            <div class="mode-switch" role="tablist" aria-label="Detail panel mode">
+              <button type="button" class="mode-btn" id="tab-inspect" role="tab" aria-selected="true">Inspect</button>
+              <button type="button" class="mode-btn" id="tab-compose" role="tab" aria-selected="false">
+                <span>Compose</span>
+                <span class="draft-dot" id="draft-indicator" hidden title="Unsaved draft"></span>
+              </button>
+            </div>
+          </div>
+          <div style="display:inline-flex; align-items:center; gap:8px;">
+            <span class="muted-meta num" id="detail-position">—</span>
+            <button type="button" class="btn-ghost" id="compose-fullscreen-btn" hidden style="min-height:28px; padding:2px 9px; font-size:12px;">Full screen</button>
+          </div>
+        </div>
+
+        <div class="detail-body" id="inspector-view"></div>
+
+        <form class="detail-body compose-form" id="composer-view" hidden novalidate>
+          <div class="detail-scope-row">
+            <span class="mono-code" id="compose-target-preview">—</span>
+            <span class="muted-meta" id="draft-status-label">New draft</span>
+          </div>
+
+          <div class="field">
+            <span class="field-label">Submission type</span>
+            <div class="seg-group" id="compose-type-group" role="group" aria-label="Submission type">
+              <button type="button" class="seg-btn" data-type="bug" aria-pressed="true">Bug</button>
+              <button type="button" class="seg-btn" data-type="feature" aria-pressed="false">Feature</button>
+              <button type="button" class="seg-btn" data-type="new-idea" aria-pressed="false">New Idea</button>
+            </div>
+          </div>
+
+          <div class="compose-grid-2">
+            <div class="field">
+              <label class="field-label" for="compose-repo">
+                <span>Target repository</span>
+                <span class="route-badge" id="idea-route-badge" hidden>Auto-routed · new-idea</span>
+              </label>
+              <select class="select-ctl" id="compose-repo"></select>
+            </div>
+
+            <div class="field">
+              <label class="field-label" for="compose-triage">Initial triage label</label>
+              <select class="select-ctl" id="compose-triage"></select>
+            </div>
+          </div>
+
+          <div class="field">
+            <label class="field-label" for="compose-title">
+              <span>Title</span>
+              <span class="muted-meta num" id="title-char-count">0 / 240</span>
+            </label>
+            <div class="field-with-mic">
+              <input class="input-ctl" id="compose-title" type="text" maxlength="240" placeholder="Short technical summary" required />
+              <button type="button" class="field-mic-btn" id="title-mic-btn" aria-label="Toggle microphone for title" aria-pressed="false" title="Click to dictate title">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+                  <rect x="9" y="3" width="6" height="11" rx="3"></rect>
+                  <path d="M5 11a7 7 0 0 0 14 0M12 18v3m-3 0h6"></path>
+                </svg>
+              </button>
+            </div>
+            <div class="dup-box" id="dup-warning" hidden>
+              <div>
+                <div style="font-weight:560;">Possible duplicate: <span class="mono-code" id="dup-match-key"></span></div>
+                <div id="dup-match-title" style="color:var(--color-ink-2);"></div>
+              </div>
+              <div style="display:inline-flex; align-items:center; gap:8px;">
+                <button type="button" class="btn-ghost" id="dup-inspect-btn" style="min-height:28px; padding:2px 8px; font-size:12px;">Inspect match</button>
+                <label style="display:inline-flex; align-items:center; gap:4px; font-size:12px; cursor:pointer;">
+                  <input type="checkbox" id="dup-override-chk" />
+                  <span>Submit anyway</span>
+                </label>
+              </div>
+            </div>
+          </div>
+
+          <div class="field is-grow">
+            <div class="field-label">
+              <label for="compose-notes">Description <span class="muted-meta" style="font-weight:400;">· Markdown</span></label>
+              <div class="md-mode-tabs" role="group" aria-label="Description mode">
+                <button type="button" class="md-mode-btn" id="compose-desc-write-btn" aria-pressed="true">Write</button>
+                <button type="button" class="md-mode-btn" id="compose-desc-preview-btn" aria-pressed="false">Preview</button>
+              </div>
+            </div>
+            <div class="field-with-mic is-textarea" id="compose-notes-wrap">
+              <textarea class="textarea-ctl" id="compose-notes" placeholder="Description in Markdown — steps, links, or target path"></textarea>
+              <button type="button" class="field-mic-btn" id="notes-mic-btn" aria-label="Toggle microphone for description" aria-pressed="false" title="Click to dictate description">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+                  <rect x="9" y="3" width="6" height="11" rx="3"></rect>
+                  <path d="M5 11a7 7 0 0 0 14 0M12 18v3m-3 0h6"></path>
+                </svg>
+              </button>
+            </div>
+            <div class="compose-md-preview md-body" id="compose-desc-preview" hidden></div>
+          </div>
+
+          <div class="mic-status-bar" id="mic-status-bar" hidden aria-live="polite">
+            <span id="mic-status-text">Recording… click again to stop</span>
+          </div>
+
+          <div class="err-box" id="compose-error" hidden>
+            <span id="compose-error-text"></span>
+          </div>
+
+          <div class="detail-footer">
+            <button type="button" class="btn-ghost" id="discard-draft-btn">Discard draft</button>
+            <button type="submit" class="ts-button" id="submit-issue-btn">Create in Gitea</button>
+          </div>
+        </form>
+      </section>
+    </main>
+  </div>
+
+  <div class="modal-backdrop" id="compose-backdrop" hidden></div>
+
+  <dialog class="desc-dialog" id="desc-dialog" aria-labelledby="desc-dialog-title">
+    <div class="desc-dialog-head">
+      <div style="min-width:0;">
+        <div class="mono-code muted-meta" id="desc-dialog-key"></div>
+        <h2 class="detail-title ts-title" id="desc-dialog-title" style="margin-top:2px;"></h2>
+      </div>
+      <button type="button" class="btn-ghost" id="desc-dialog-close" aria-label="Close full-screen description">Close</button>
+    </div>
+    <div class="desc-dialog-body md-body" id="desc-dialog-body"></div>
+  </dialog>
+
+  <dialog class="settings-dialog" id="settings-dialog" aria-labelledby="settings-dialog-title">
+    <div class="settings-head">
+      <div class="settings-head-left">
+        <h2 class="detail-title ts-title" id="settings-dialog-title" style="margin:0;">Settings</h2>
+        <span class="settings-dirty-pill" id="settings-dirty-pill" hidden>Unsaved changes</span>
+      </div>
+      <button type="button" class="btn-ghost" id="settings-close-btn" aria-label="Close Settings">Close</button>
+    </div>
+
+    <div class="settings-unsaved-bar" id="settings-unsaved-bar" hidden role="alert">
+      <span>You have unsaved changes. Discard them or save before closing?</span>
+      <div class="settings-unsaved-actions">
+        <button type="button" class="btn-ghost" id="settings-keep-editing-btn" style="min-height:28px; padding:2px 9px; font-size:12px;">Keep editing</button>
+        <button type="button" class="btn-danger-ghost" id="settings-discard-btn" style="min-height:28px; padding:2px 9px; font-size:12px;">Discard</button>
+        <button type="button" class="ts-button" id="settings-save-close-btn" style="min-height:28px; padding:2px 10px; font-size:12px;">Save &amp; close</button>
+      </div>
+    </div>
+
+    <nav class="settings-tabs" role="tablist" aria-label="Settings sections">
+      <button type="button" class="settings-tab-btn" role="tab" data-settings-tab="routing" aria-selected="true">Repos &amp; Routing</button>
+      <button type="button" class="settings-tab-btn" role="tab" data-settings-tab="workflow" aria-selected="false">Workflow &amp; Queue</button>
+      <button type="button" class="settings-tab-btn" role="tab" data-settings-tab="voice" aria-selected="false">Voice</button>
+      <button type="button" class="settings-tab-btn" role="tab" data-settings-tab="appearance" aria-selected="false">Appearance</button>
+      <button type="button" class="settings-tab-btn" role="tab" data-settings-tab="auth" aria-selected="false">Auth &amp; Diagnostics</button>
+    </nav>
+
+    <div class="settings-body" id="settings-body">
+      <!-- Tab 1: Repos & Routing -->
+      <section class="settings-pane" id="settings-pane-routing" data-settings-pane="routing">
+        <div class="settings-card">
+          <div class="settings-card-title">
+            <span>Repository visibility</span>
+            <span class="muted-meta num" id="settings-repo-vis-summary">0 visible</span>
+          </div>
+          <div class="seg-group" id="settings-vis-mode-group" role="group" aria-label="Repository visibility mode" style="grid-template-columns: repeat(2, minmax(0, 1fr));">
+            <button type="button" class="seg-btn" data-vis-mode="denylist" aria-pressed="true">Denylist · show new repos</button>
+            <button type="button" class="seg-btn" data-vis-mode="allowlist" aria-pressed="false">Allowlist · checked only</button>
+          </div>
+          <div class="settings-help" id="settings-vis-mode-help">New Gitea repositories appear automatically unless unchecked below.</div>
+          <div class="settings-inline-row">
+            <input class="input-ctl" id="settings-repo-filter" type="search" placeholder="Filter discovered repos…" aria-label="Filter discovered repositories" />
+            <button type="button" class="btn-ghost" id="settings-repos-select-all" style="min-height:32px; font-size:12px;">Check all</button>
+            <button type="button" class="btn-ghost" id="settings-repos-select-none" style="min-height:32px; font-size:12px;">Uncheck all</button>
+          </div>
+          <div class="repo-checklist" id="settings-repo-checklist" role="group" aria-label="Visible repositories"></div>
+        </div>
+
+        <div class="settings-card">
+          <div class="settings-card-title">Forge routing &amp; labels</div>
+          <div class="settings-grid-2">
+            <div class="field">
+              <label class="field-label" for="cfg-gitea-url">Gitea URL</label>
+              <input class="input-ctl" id="cfg-gitea-url" type="url" placeholder="https://gitea.example.com" />
+            </div>
+            <div class="field">
+              <label class="field-label" for="cfg-owner">Owner filter</label>
+              <input class="input-ctl" id="cfg-owner" type="text" placeholder="auto" />
+            </div>
+            <div class="field">
+              <label class="field-label" for="cfg-repo-discovery">Repo discovery</label>
+              <select class="select-ctl" id="cfg-repo-discovery">
+                <option value="auto">Auto</option>
+                <option value="manual">Manual</option>
+              </select>
+            </div>
+            <div class="field">
+              <label class="field-label" for="cfg-new-idea-repo">New-idea target repo</label>
+              <select class="select-ctl" id="cfg-new-idea-repo"></select>
+            </div>
+            <div class="field">
+              <label class="field-label" for="cfg-type-labels">Type labels (comma-separated)</label>
+              <input class="input-ctl" id="cfg-type-labels" type="text" placeholder="bug, feature, new-idea" />
+            </div>
+            <div class="field">
+              <label class="field-label" for="cfg-triage-labels">Triage labels (comma-separated)</label>
+              <input class="input-ctl" id="cfg-triage-labels" type="text" placeholder="needs-triage, needs-info, ready-for-agent, ready-for-human, wontfix" />
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Tab 2: Workflow & Queue -->
+      <section class="settings-pane" id="settings-pane-workflow" data-settings-pane="workflow" hidden>
+        <div class="settings-card">
+          <div class="settings-card-title">Ticket intake defaults</div>
+          <div class="settings-grid-2">
+            <div class="field">
+              <label class="field-label" for="cfg-default-ticket-type">Default ticket type</label>
+              <select class="select-ctl" id="cfg-default-ticket-type"></select>
+            </div>
+            <div class="field">
+              <label class="field-label" for="cfg-default-triage-label">Default triage label</label>
+              <select class="select-ctl" id="cfg-default-triage-label"></select>
+            </div>
+          </div>
+          <label class="settings-check-row">
+            <input type="checkbox" id="cfg-compose-fullscreen" />
+            <span>Open "+ New ticket" composer in full screen by default</span>
+          </label>
+          <label class="settings-check-row">
+            <input type="checkbox" id="cfg-duplicate-warning" />
+            <span>Warn on possible duplicate ticket title before submitting</span>
+          </label>
+        </div>
+
+        <div class="settings-card">
+          <div class="settings-card-title">Queue &amp; refresh defaults</div>
+          <div class="settings-grid-2">
+            <div class="field">
+              <label class="field-label" for="cfg-default-sort">Default queue sort</label>
+              <select class="select-ctl" id="cfg-default-sort">
+                <option value="stale_first">Stale first</option>
+                <option value="newest">Newest first</option>
+                <option value="oldest">Oldest first</option>
+                <option value="updated">Recently updated</option>
+              </select>
+            </div>
+            <div class="field">
+              <label class="field-label" for="cfg-default-repo-filter">Default repo filter</label>
+              <select class="select-ctl" id="cfg-default-repo-filter"></select>
+            </div>
+            <div class="field">
+              <label class="field-label" for="cfg-auto-refresh">Auto-refresh interval</label>
+              <select class="select-ctl" id="cfg-auto-refresh">
+                <option value="0">Off</option>
+                <option value="30">Every 30 seconds</option>
+                <option value="60">Every 60 seconds</option>
+                <option value="300">Every 5 minutes</option>
+              </select>
+            </div>
+            <div class="field" style="align-content:end; gap:6px;">
+              <label class="settings-check-row">
+                <input type="checkbox" id="cfg-monitor-desktop" />
+                <span>Monitor strip open on desktop</span>
+              </label>
+              <label class="settings-check-row">
+                <input type="checkbox" id="cfg-monitor-mobile" />
+                <span>Monitor strip open on mobile</span>
+              </label>
+            </div>
+          </div>
+        </div>
+
+        <div class="settings-card">
+          <div class="settings-card-title">Stale age thresholds (hours per triage stage)</div>
+          <div class="settings-help">Leave blank to disable stale alerts for a stage, or enter 1–8760 hours.</div>
+          <div class="stale-grid" id="settings-stale-grid"></div>
+        </div>
+      </section>
+
+      <!-- Tab 3: Voice -->
+      <section class="settings-pane" id="settings-pane-voice" data-settings-pane="voice" hidden>
+        <div class="settings-card">
+          <div class="settings-card-title">Dictation provider</div>
+          <div class="field">
+            <label class="field-label" for="cfg-voice-provider">Provider</label>
+            <select class="select-ctl" id="cfg-voice-provider">
+              <option value="dictation_core">Mac Dictation Core (server HMAC)</option>
+              <option value="web_speech">Browser Web Speech API (local fallback)</option>
+              <option value="disabled">Disabled</option>
+            </select>
+          </div>
+          <div class="field">
+            <label class="field-label" for="cfg-dictation-url">Dictation Core URL</label>
+            <div class="settings-inline-row">
+              <input class="input-ctl" id="cfg-dictation-url" type="url" placeholder="http://dictation-host:8790" />
+              <button type="button" class="btn-ghost" id="settings-test-dictation-btn">Test connection</button>
+            </div>
+          </div>
+          <div class="probe-status" id="settings-dictation-probe" hidden aria-live="polite"></div>
+        </div>
+
+        <div class="settings-card">
+          <div class="settings-card-title">Browser microphone input (this device only)</div>
+          <div class="settings-help">Stored strictly in browser localStorage and never sent to the server.</div>
+          <div class="settings-inline-row">
+            <select class="select-ctl" id="settings-mic-device" aria-label="Microphone input device" style="flex:1 1 200px;">
+              <option value="">System default microphone</option>
+            </select>
+            <button type="button" class="btn-ghost" id="settings-refresh-mics-btn">Refresh devices</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Tab 4: Appearance -->
+      <section class="settings-pane" id="settings-pane-appearance" data-settings-pane="appearance" hidden>
+        <div class="settings-card">
+          <div class="settings-card-title">Branding &amp; typography</div>
+          <div class="settings-grid-2">
+            <div class="field">
+              <label class="field-label" for="cfg-brand-title">Title (1–60 chars)</label>
+              <input class="input-ctl" id="cfg-brand-title" type="text" maxlength="60" />
+            </div>
+            <div class="field">
+              <label class="field-label" for="cfg-brand-subtitle">Subtitle (0–60 chars)</label>
+              <input class="input-ctl" id="cfg-brand-subtitle" type="text" maxlength="60" />
+            </div>
+            <div class="field">
+              <label class="field-label" for="cfg-default-theme">Default theme</label>
+              <select class="select-ctl" id="cfg-default-theme">
+                <option value="light">Light</option>
+                <option value="dark">Dark</option>
+              </select>
+            </div>
+            <div class="field">
+              <label class="field-label" for="cfg-density">Density</label>
+              <select class="select-ctl" id="cfg-density">
+                <option value="compact">Compact</option>
+                <option value="comfortable">Comfortable</option>
+              </select>
+            </div>
+            <div class="field">
+              <label class="field-label" for="cfg-font-sans">Sans font</label>
+              <input class="input-ctl" id="cfg-font-sans" type="text" maxlength="120" />
+            </div>
+            <div class="field">
+              <label class="field-label" for="cfg-font-mono">Monospace font</label>
+              <input class="input-ctl" id="cfg-font-mono" type="text" maxlength="200" />
+            </div>
+            <div class="field">
+              <label class="field-label" for="cfg-font-size">Base font size (12–18 px)</label>
+              <input class="input-ctl num" id="cfg-font-size" type="number" min="12" max="18" step="1" />
+            </div>
+            <div class="field">
+              <label class="field-label" for="cfg-radius-px">Control radius (0–20 px)</label>
+              <input class="input-ctl num" id="cfg-radius-px" type="number" min="0" max="20" step="1" />
+            </div>
+          </div>
+        </div>
+
+        <div class="settings-card">
+          <div class="settings-card-title">
+            <span>Theme presets</span>
+            <span class="muted-meta">Live preview — reverts on Cancel</span>
+          </div>
+          <div class="preset-grid" id="settings-preset-grid"></div>
+        </div>
+
+        <div class="settings-card">
+          <div class="settings-card-title">Light palette tokens</div>
+          <div class="palette-grid" id="settings-palette-light"></div>
+        </div>
+
+        <div class="settings-card">
+          <div class="settings-card-title">Dark palette tokens</div>
+          <div class="palette-grid" id="settings-palette-dark"></div>
+        </div>
+      </section>
+
+      <!-- Tab 5: Auth & Diagnostics -->
+      <section class="settings-pane" id="settings-pane-auth" data-settings-pane="auth" hidden>
+        <div class="settings-card">
+          <div class="settings-card-title">Authentication settings (non-secret)</div>
+          <div class="settings-grid-2">
+            <div class="field">
+              <label class="field-label" for="cfg-auth-mode">Auth mode (read-only)</label>
+              <input class="input-ctl mono-code" id="cfg-auth-mode" type="text" readonly disabled />
+            </div>
+            <div class="field">
+              <label class="field-label" for="cfg-auth-provider">OAuth provider</label>
+              <select class="select-ctl" id="cfg-auth-provider">
+                <option value="gitea">gitea</option>
+              </select>
+            </div>
+            <div class="field">
+              <label class="field-label" for="cfg-auth-scopes">Scopes (comma-separated)</label>
+              <input class="input-ctl" id="cfg-auth-scopes" type="text" placeholder="read:user, read:repository, write:issue" />
+            </div>
+            <div class="field">
+              <label class="field-label" for="cfg-auth-ttl">Session TTL (1–720 hours)</label>
+              <input class="input-ctl num" id="cfg-auth-ttl" type="number" min="1" max="720" step="1" />
+            </div>
+          </div>
+        </div>
+
+        <div class="settings-card">
+          <div class="settings-card-title">
+            <span>Runtime diagnostics</span>
+            <div class="settings-inline-row">
+              <button type="button" class="btn-ghost" id="settings-test-gitea-btn" style="min-height:28px; padding:2px 9px; font-size:12px;">Test Gitea</button>
+              <button type="button" class="btn-ghost" id="settings-diag-test-dictation-btn" style="min-height:28px; padding:2px 9px; font-size:12px;">Test Dictation</button>
+            </div>
+          </div>
+          <div class="diag-grid" id="settings-diag-grid"></div>
+          <div class="probe-status" id="settings-diag-probe-status" hidden aria-live="polite"></div>
+        </div>
+
+        <div class="settings-card">
+          <div class="settings-card-title">Portability &amp; reset</div>
+          <div class="settings-help">Export and Import only touch non-secret config.json fields. Runtime secrets remain server-side.</div>
+          <div class="settings-inline-row">
+            <button type="button" class="btn-ghost" id="settings-export-btn">Export config.json</button>
+            <button type="button" class="btn-ghost" id="settings-import-btn">Import config.json</button>
+            <input type="file" id="settings-import-file" accept="application/json,.json" hidden />
+            <button type="button" class="btn-danger-ghost" id="settings-reset-btn" style="margin-left:auto;">Reset to defaults</button>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <div class="settings-footer">
+      <div class="err-box" id="settings-error" hidden style="flex:1 1 100%; margin-bottom:2px;">
+        <span id="settings-error-text"></span>
+      </div>
+      <span class="muted-meta" id="settings-footer-note">Applies immediately without service restart.</span>
+      <div class="settings-footer-actions">
+        <button type="button" class="btn-ghost" id="settings-cancel-btn">Cancel</button>
+        <button type="button" class="ts-button" id="settings-save-btn">Save changes</button>
+      </div>
+    </div>
+  </dialog>
+
+  <div class="toast" id="toast" hidden role="status" aria-live="polite">
+    <span id="toast-msg"></span>
+    <a class="toast-link" id="toast-link" href="#" target="_blank" rel="noopener noreferrer" hidden>Open ↗</a>
+  </div>
+
+  <script src="/static/markdown.js"></script>
+  <script src="/static/url-state.js"></script>
+  <script src="/static/dictation.js"></script>
+  <script src="/static/settings.js"></script>
+  <script>
+    (() => {
+      const STAGE_SHORT = {
+        "needs-triage": "Triage",
+        "needs-info": "Info",
+        "ready-for-agent": "Agent",
+        "ready-for-human": "Human",
+        "wontfix": "Wontfix"
+      };
+      const UrlState = window.TicketUrlState;
+      const state = {
+        config: null,
+        repos: [],
+        allRepos: [],
+        items: [],
+        repo: "all",
+        repoExplicit: false,
+        defaultRepoApplied: false,
+        type: "all",
+        triage: "all",
+        staleOnly: false,
+        search: "",
+        sort: "stale_first",
+        sortExplicit: false,
+        monitorOpen: !window.matchMedia("(max-width: 680px)").matches,
+        monitorUserToggled: false,
+        selectedKey: null,
+        issueExplicit: false,
+        pendingUrlIssue: null,
+        pendingUrlDesc: false,
+        descOpen: false,
+        mode: "inspect",
+        mobileView: "list",
+        composeFullscreen: false,
+        submitting: false,
+        busyTriage: false,
+        busyClose: false,
+        confirmCloseKey: null,
+        lastSubmitSig: null,
+        lastSubmitTs: 0,
+        activeMicField: null,
+        micStream: null,
+        micCtx: null,
+        micProcessor: null,
+        micGain: null,
+        micChunks: [],
+        micSampleRate: 16000,
+        speechRecognition: null,
+        transcribing: false,
+        autoRefreshTimer: null,
+        settingsDraft: null,
+        settingsInitialJson: "",
+        settingsTab: "routing",
+        settingsRepoSearch: "",
+        settingsDiagnostics: null,
+        settingsDiagnosticsLoading: false,
+        settingsOpenSeq: 0,
+        dictationUrlDirty: false,
+        settingsSaving: false,
+        confirmReset: false,
+        draft: {
+          type: "bug",
+          repo: "",
+          triage: "needs-triage",
+          title: "",
+          notes: ""
+        },
+        draftRestored: false,
+        composeDescTab: "write"
+      };
+
+      const DRAFT_STORAGE_KEY = "ticket-tracker-draft-v1";
+
+      function saveDraftToStorage() {
+        try {
+          window.localStorage.setItem(DRAFT_STORAGE_KEY, JSON.stringify({
+            type: state.draft.type,
+            repo: state.draft.repo,
+            triage: state.draft.triage,
+            title: state.draft.title,
+            notes: state.draft.notes,
+            composeDescTab: state.composeDescTab
+          }));
+        } catch (_) {}
+      }
+
+      function clearDraftStorage() {
+        state.draftRestored = false;
+        try {
+          window.localStorage.removeItem(DRAFT_STORAGE_KEY);
+        } catch (_) {}
+      }
+
+      function restoreDraftFromStorage() {
+        try {
+          const raw = window.localStorage.getItem(DRAFT_STORAGE_KEY);
+          if (!raw) return false;
+          const parsed = JSON.parse(raw);
+          if (!parsed || typeof parsed !== "object") return false;
+          if (typeof parsed.type === "string" && parsed.type.trim()) state.draft.type = parsed.type.trim();
+          if (typeof parsed.repo === "string") state.draft.repo = parsed.repo;
+          if (typeof parsed.triage === "string" && parsed.triage.trim()) state.draft.triage = parsed.triage.trim();
+          if (typeof parsed.title === "string") state.draft.title = parsed.title.slice(0, 240);
+          if (typeof parsed.notes === "string") state.draft.notes = parsed.notes;
+          if (parsed.composeDescTab === "preview" || parsed.composeDescTab === "write") {
+            state.composeDescTab = parsed.composeDescTab;
+          }
+          state.draftRestored = true;
+          return true;
+        } catch (_) {
+          return false;
+        }
+      }
+
+      const el = {
+        appShell: document.getElementById("app-shell"),
+        authGate: document.getElementById("auth-gate"),
+        authTitle: document.getElementById("auth-title"),
+        authProviderChip: document.getElementById("auth-provider-chip"),
+        authErrorBox: document.getElementById("auth-error-box"),
+        authErrorText: document.getElementById("auth-error-text"),
+        authLoginBtn: document.getElementById("auth-login-btn"),
+        logoutBtn: document.getElementById("logout-btn"),
+        uiConfigVars: document.getElementById("ui-config-vars"),
+        pageTitle: document.getElementById("page-title"),
+        pageSubtitle: document.getElementById("page-subtitle"),
+        connectionPill: document.getElementById("connection-pill"),
+        connectionText: document.getElementById("connection-text"),
+        refreshBtn: document.getElementById("refresh-btn"),
+        settingsBtn: document.getElementById("settings-btn"),
+        themeToggle: document.getElementById("theme-toggle"),
+        themeLabel: document.getElementById("theme-label"),
+        newTicketBtn: document.getElementById("new-ticket-btn"),
+        monitorCard: document.getElementById("monitor-card"),
+        monitorBody: document.getElementById("monitor-body"),
+        monitorSummary: document.getElementById("monitor-summary"),
+        toggleMonitorBtn: document.getElementById("toggle-monitor-btn"),
+        activeSlicePill: document.getElementById("active-slice-pill"),
+        activeSliceText: document.getElementById("active-slice-text"),
+        clearSliceBtn: document.getElementById("clear-slice-btn"),
+        kpiGrid: document.getElementById("kpi-grid"),
+        heatmapGrid: document.getElementById("heatmap-grid"),
+        searchInput: document.getElementById("search-input"),
+        searchClearBtn: document.getElementById("search-clear-btn"),
+        repoFilter: document.getElementById("repo-filter"),
+        stageFilter: document.getElementById("stage-filter"),
+        typeFilter: document.getElementById("type-filter"),
+        clearFiltersBtn: document.getElementById("clear-filters-btn"),
+        sortSelect: document.getElementById("sort-select"),
+        queueCountLabel: document.getElementById("queue-count-label"),
+        queueList: document.getElementById("queue-list"),
+        descDialog: document.getElementById("desc-dialog"),
+        descDialogKey: document.getElementById("desc-dialog-key"),
+        descDialogTitle: document.getElementById("desc-dialog-title"),
+        descDialogBody: document.getElementById("desc-dialog-body"),
+        descDialogClose: document.getElementById("desc-dialog-close"),
+        settingsDialog: document.getElementById("settings-dialog"),
+        settingsCloseBtn: document.getElementById("settings-close-btn"),
+        settingsDirtyPill: document.getElementById("settings-dirty-pill"),
+        settingsUnsavedBar: document.getElementById("settings-unsaved-bar"),
+        settingsKeepEditingBtn: document.getElementById("settings-keep-editing-btn"),
+        settingsDiscardBtn: document.getElementById("settings-discard-btn"),
+        settingsSaveCloseBtn: document.getElementById("settings-save-close-btn"),
+        settingsRepoVisSummary: document.getElementById("settings-repo-vis-summary"),
+        settingsVisModeGroup: document.getElementById("settings-vis-mode-group"),
+        settingsVisModeHelp: document.getElementById("settings-vis-mode-help"),
+        settingsRepoFilter: document.getElementById("settings-repo-filter"),
+        settingsReposSelectAll: document.getElementById("settings-repos-select-all"),
+        settingsReposSelectNone: document.getElementById("settings-repos-select-none"),
+        settingsRepoChecklist: document.getElementById("settings-repo-checklist"),
+        cfgGiteaUrl: document.getElementById("cfg-gitea-url"),
+        cfgOwner: document.getElementById("cfg-owner"),
+        cfgRepoDiscovery: document.getElementById("cfg-repo-discovery"),
+        cfgNewIdeaRepo: document.getElementById("cfg-new-idea-repo"),
+        cfgTypeLabels: document.getElementById("cfg-type-labels"),
+        cfgTriageLabels: document.getElementById("cfg-triage-labels"),
+        cfgDefaultTicketType: document.getElementById("cfg-default-ticket-type"),
+        cfgDefaultTriageLabel: document.getElementById("cfg-default-triage-label"),
+        cfgComposeFullscreen: document.getElementById("cfg-compose-fullscreen"),
+        cfgDuplicateWarning: document.getElementById("cfg-duplicate-warning"),
+        cfgDefaultSort: document.getElementById("cfg-default-sort"),
+        cfgDefaultRepoFilter: document.getElementById("cfg-default-repo-filter"),
+        cfgAutoRefresh: document.getElementById("cfg-auto-refresh"),
+        cfgMonitorDesktop: document.getElementById("cfg-monitor-desktop"),
+        cfgMonitorMobile: document.getElementById("cfg-monitor-mobile"),
+        settingsStaleGrid: document.getElementById("settings-stale-grid"),
+        cfgVoiceProvider: document.getElementById("cfg-voice-provider"),
+        cfgDictationUrl: document.getElementById("cfg-dictation-url"),
+        settingsTestDictationBtn: document.getElementById("settings-test-dictation-btn"),
+        settingsDictationProbe: document.getElementById("settings-dictation-probe"),
+        settingsMicDevice: document.getElementById("settings-mic-device"),
+        settingsRefreshMicsBtn: document.getElementById("settings-refresh-mics-btn"),
+        cfgBrandTitle: document.getElementById("cfg-brand-title"),
+        cfgBrandSubtitle: document.getElementById("cfg-brand-subtitle"),
+        cfgDefaultTheme: document.getElementById("cfg-default-theme"),
+        cfgDensity: document.getElementById("cfg-density"),
+        cfgFontSans: document.getElementById("cfg-font-sans"),
+        cfgFontMono: document.getElementById("cfg-font-mono"),
+        cfgFontSize: document.getElementById("cfg-font-size"),
+        cfgRadiusPx: document.getElementById("cfg-radius-px"),
+        settingsPresetGrid: document.getElementById("settings-preset-grid"),
+        settingsPaletteLight: document.getElementById("settings-palette-light"),
+        settingsPaletteDark: document.getElementById("settings-palette-dark"),
+        cfgAuthMode: document.getElementById("cfg-auth-mode"),
+        cfgAuthProvider: document.getElementById("cfg-auth-provider"),
+        cfgAuthScopes: document.getElementById("cfg-auth-scopes"),
+        cfgAuthTtl: document.getElementById("cfg-auth-ttl"),
+        settingsDiagGrid: document.getElementById("settings-diag-grid"),
+        settingsTestGiteaBtn: document.getElementById("settings-test-gitea-btn"),
+        settingsDiagTestDictationBtn: document.getElementById("settings-diag-test-dictation-btn"),
+        settingsDiagProbeStatus: document.getElementById("settings-diag-probe-status"),
+        settingsExportBtn: document.getElementById("settings-export-btn"),
+        settingsImportBtn: document.getElementById("settings-import-btn"),
+        settingsImportFile: document.getElementById("settings-import-file"),
+        settingsResetBtn: document.getElementById("settings-reset-btn"),
+        settingsError: document.getElementById("settings-error"),
+        settingsErrorText: document.getElementById("settings-error-text"),
+        settingsCancelBtn: document.getElementById("settings-cancel-btn"),
+        settingsSaveBtn: document.getElementById("settings-save-btn"),
+        mobileBackBtn: document.getElementById("mobile-back-btn"),
+        tabInspect: document.getElementById("tab-inspect"),
+        tabCompose: document.getElementById("tab-compose"),
+        draftIndicator: document.getElementById("draft-indicator"),
+        detailPosition: document.getElementById("detail-position"),
+        detailPanel: document.querySelector(".detail-panel"),
+        composeFullscreenBtn: document.getElementById("compose-fullscreen-btn"),
+        composeBackdrop: document.getElementById("compose-backdrop"),
+        inspectorView: document.getElementById("inspector-view"),
+        composerView: document.getElementById("composer-view"),
+        composeTargetPreview: document.getElementById("compose-target-preview"),
+        draftStatusLabel: document.getElementById("draft-status-label"),
+        composeTypeGroup: document.getElementById("compose-type-group"),
+        composeRepo: document.getElementById("compose-repo"),
+        composeTriage: document.getElementById("compose-triage"),
+        ideaRouteBadge: document.getElementById("idea-route-badge"),
+        composeTitle: document.getElementById("compose-title"),
+        titleMicBtn: document.getElementById("title-mic-btn"),
+        titleCharCount: document.getElementById("title-char-count"),
+        dupWarning: document.getElementById("dup-warning"),
+        dupMatchKey: document.getElementById("dup-match-key"),
+        dupMatchTitle: document.getElementById("dup-match-title"),
+        dupInspectBtn: document.getElementById("dup-inspect-btn"),
+        dupOverrideChk: document.getElementById("dup-override-chk"),
+        composeNotes: document.getElementById("compose-notes"),
+        composeNotesWrap: document.getElementById("compose-notes-wrap"),
+        composeDescWriteBtn: document.getElementById("compose-desc-write-btn"),
+        composeDescPreviewBtn: document.getElementById("compose-desc-preview-btn"),
+        composeDescPreview: document.getElementById("compose-desc-preview"),
+        notesMicBtn: document.getElementById("notes-mic-btn"),
+        micStatusBar: document.getElementById("mic-status-bar"),
+        micStatusText: document.getElementById("mic-status-text"),
+        composeError: document.getElementById("compose-error"),
+        composeErrorText: document.getElementById("compose-error-text"),
+        discardDraftBtn: document.getElementById("discard-draft-btn"),
+        submitIssueBtn: document.getElementById("submit-issue-btn"),
+        toast: document.getElementById("toast"),
+        toastMsg: document.getElementById("toast-msg"),
+        toastLink: document.getElementById("toast-link")
+      };
+
+      function escapeHtml(str) {
+        return String(str)
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;")
+          .replace(/'/g, "&#39;");
+      }
+
+      function renderMarkdown(source, emptyText = "—") {
+        if (window.TicketMarkdown && typeof window.TicketMarkdown.renderMarkdown === "function") {
+          return window.TicketMarkdown.renderMarkdown(source, emptyText);
+        }
+        const raw = String(source ?? "");
+        return raw.trim() ? `<p>${escapeHtml(raw)}</p>` : `<p class="md-empty">${escapeHtml(emptyText)}</p>`;
+      }
+
+      function setComposeDescTab(tab, { persist = true } = {}) {
+        const preview = tab === "preview";
+        state.composeDescTab = preview ? "preview" : "write";
+        el.composeDescWriteBtn.setAttribute("aria-pressed", String(!preview));
+        el.composeDescPreviewBtn.setAttribute("aria-pressed", String(preview));
+        el.composeNotesWrap.hidden = preview;
+        el.composeDescPreview.hidden = !preview;
+        if (preview) {
+          el.composeDescPreview.innerHTML = renderMarkdown(state.draft.notes, "Nothing to preview yet.");
+        }
+        if (persist) saveDraftToStorage();
+      }
+
+      function typeLabels() {
+        const list = state.config?.routing?.type_labels;
+        return Array.isArray(list) && list.length > 0 ? list : ["bug", "feature", "new-idea"];
+      }
+
+      function triageStages() {
+        const list = state.config?.routing?.triage_labels;
+        return Array.isArray(list) && list.length > 0 ? list : [
+          "needs-triage", "needs-info", "ready-for-agent", "ready-for-human", "wontfix"
+        ];
+      }
+
+      function newIdeaRepo() {
+        return state.config?.routing?.new_idea_repo || "ideas";
+      }
+
+      function defaultTicketType() {
+        const types = typeLabels();
+        const cfgType = state.config?.behavior?.default_ticket_type;
+        return (cfgType && types.includes(cfgType)) ? cfgType : (types[0] || "bug");
+      }
+
+      function defaultTriageLabel() {
+        const stages = triageStages();
+        const cfgTriage = state.config?.behavior?.default_triage_label;
+        return (cfgTriage && stages.includes(cfgTriage)) ? cfgTriage : (stages[0] || "needs-triage");
+      }
+
+      function composeDefaultFullscreen() {
+        return state.config?.behavior?.compose_default_fullscreen !== false;
+      }
+
+      function duplicateWarningEnabled() {
+        return state.config?.behavior?.enable_duplicate_warning !== false;
+      }
+
+      function voiceProvider() {
+        const p = state.config?.behavior?.voice_provider;
+        if (p === "dictation_core" || p === "web_speech" || p === "disabled") return p;
+        return state.config?.behavior?.enable_voice === false ? "disabled" : "dictation_core";
+      }
+
+      function defaultRepoFilter() {
+        return String(state.config?.behavior?.default_repo_filter || "all").trim() || "all";
+      }
+
+      function staleThresholds() {
+        if (
+          state.config?.behavior &&
+          typeof state.config.behavior.stale_hours === "object" &&
+          state.config.behavior.stale_hours !== null
+        ) {
+          return state.config.behavior.stale_hours;
+        }
+        return { "needs-triage": 48, "needs-info": 72 };
+      }
+
+      function isStale(item) {
+        const thresholds = staleThresholds();
+        const raw = thresholds[item.triage];
+        const limit = Number(raw);
+        return raw !== undefined && raw !== null && Number.isFinite(limit) && limit > 0 && item.ageHours >= limit;
+      }
+
+      function sortItems(list) {
+        const parseTs = (s) => {
+          const t = Date.parse(s || "");
+          return Number.isFinite(t) ? t : 0;
+        };
+        if (state.sort === "newest_first") {
+          return [...list].sort((a, b) => (parseTs(b.created_at) - parseTs(a.created_at)) || (a.ageHours - b.ageHours) || (b.id - a.id));
+        }
+        if (state.sort === "oldest_first") {
+          return [...list].sort((a, b) => (parseTs(a.created_at) - parseTs(b.created_at)) || (b.ageHours - a.ageHours) || (a.id - b.id));
+        }
+        if (state.sort === "recently_updated") {
+          return [...list].sort((a, b) => (parseTs(b.updated_at) - parseTs(a.updated_at)) || (parseTs(b.created_at) - parseTs(a.created_at)));
+        }
+        const rank = {};
+        triageStages().forEach((lbl, idx) => { rank[lbl] = idx; });
+        return [...list].sort((a, b) => {
+          const sa = isStale(a) ? 0 : 1;
+          const sb = isStale(b) ? 0 : 1;
+          if (sa !== sb) return sa - sb;
+          if (sa === 0 && sb === 0 && a.ageHours !== b.ageHours) return b.ageHours - a.ageHours;
+          const ra = rank[a.triage] ?? 99;
+          const rb = rank[b.triage] ?? 99;
+          if (ra !== rb) return ra - rb;
+          return a.ageHours - b.ageHours;
+        });
+      }
+
+      function applyTheme(theme) {
+        const normalized = theme === "dark" ? "dark" : "light";
+        document.documentElement.setAttribute("data-theme", normalized);
+        el.themeLabel.textContent = normalized === "dark" ? "Light" : "Dark";
+      }
+
+      function hexToRgbTuple(hex) {
+        const m = String(hex || "").trim().match(/^#([0-9a-f]{6})$/i);
+        if (!m) return null;
+        const n = parseInt(m[1], 16);
+        return `${(n >> 16) & 255} ${(n >> 8) & 255} ${n & 255}`;
+      }
+
+      let suppressUrlSync = false;
+
+      function defaultSort() {
+        const raw = state.config?.behavior?.default_sort;
+        const mapped = UrlState.URL_TO_SORT[raw] || raw;
+        if (mapped && [...el.sortSelect.options].some(o => o.value === mapped)) {
+          return mapped;
+        }
+        return "stale_first";
+      }
+
+      function readUrlState(search = window.location.search) {
+        return UrlState.readUrlState(search, typeLabels());
+      }
+
+      function buildUrlFromState() {
+        return UrlState.buildUrlFromState(state, {
+          defaultSort: defaultSort(),
+          isMobileViewport: window.matchMedia("(max-width: 860px)").matches
+        });
+      }
+
+      function syncUrlState({ push = false } = {}) {
+        UrlState.syncUrlState(buildUrlFromState(), { push, suppress: suppressUrlSync });
+      }
+
+      function scrollSelectedRowIntoView() {
+        if (!state.selectedKey) return;
+        const row = el.queueList.querySelector(".queue-row.is-selected");
+        if (row && typeof row.scrollIntoView === "function") {
+          row.scrollIntoView({ block: "nearest" });
+        }
+      }
+
+      function openDescModal(item, { sync = true, push = true } = {}) {
+        if (!item) return;
+        el.descDialogKey.textContent = `${item.full_repo}#${item.id} · ${item.reporter}`;
+        el.descDialogTitle.textContent = item.title;
+        el.descDialogBody.innerHTML = renderMarkdown(item.description, "No description provided.");
+        state.descOpen = true;
+        if (!el.descDialog.open) {
+          el.descDialog.showModal();
+        }
+        if (sync) {
+          state.issueExplicit = true;
+          syncUrlState({ push });
+        }
+      }
+
+      function closeDescModal({ sync = true, push = true } = {}) {
+        const wasOpen = state.descOpen;
+        state.descOpen = false;
+        if (el.descDialog.open) {
+          el.descDialog.close();
+        }
+        if (sync && wasOpen) {
+          syncUrlState({ push });
+        }
+      }
+
+      function applyVisualConfig(cfg) {
+        if (!cfg) return;
+        const title = cfg?.branding?.title || "Ticket Tracker";
+        const subtitle = String(cfg?.branding?.subtitle || "").trim();
+        document.title = subtitle ? `${title} · ${subtitle}` : title;
+        el.pageTitle.textContent = title;
+        el.pageTitle.setAttribute("aria-label", `${title} — return to home view`);
+        el.authTitle.textContent = title;
+        if (el.pageSubtitle) {
+          el.pageSubtitle.textContent = subtitle;
+          el.pageSubtitle.hidden = !subtitle;
+        }
+
+        const typo = cfg?.typography || {};
+        document.documentElement.setAttribute("data-density", typo.density === "comfortable" ? "comfortable" : "compact");
+
+        const light = cfg?.palettes?.light || {};
+        const dark = cfg?.palettes?.dark || {};
+        const buildPaletteCss = (pal) => {
+          const lines = [];
+          ["page", "card", "soft", "ink", "ink2", "muted", "accent", "down", "warn", "live"].forEach(k => {
+            if (pal[k]) {
+              const cssName = k === "ink2" ? "ink-2" : k;
+              lines.push(`--color-${cssName}: ${pal[k]};`);
+            }
+          });
+          const acc = hexToRgbTuple(pal.accent);
+          if (acc) {
+            lines.push(`--color-accent-t1: rgb(${acc} / 0.09);`);
+            lines.push(`--color-accent-t2: rgb(${acc} / 0.18);`);
+            lines.push(`--color-accent-t3: rgb(${acc} / 0.28);`);
+            lines.push(`--color-accent-ring: rgb(${acc} / 0.30);`);
+          }
+          const dwn = hexToRgbTuple(pal.down);
+          if (dwn) lines.push(`--color-down-soft: rgb(${dwn} / 0.14);`);
+          const wrn = hexToRgbTuple(pal.warn);
+          if (wrn) lines.push(`--color-warn-bg: rgb(${wrn} / 0.22);`);
+          const liv = hexToRgbTuple(pal.live);
+          if (liv) {
+            lines.push(`--color-live-soft: rgb(${liv} / 0.13);`);
+            lines.push(`--color-live-ink: ${pal.live};`);
+          }
+          return lines.join("\n");
+        };
+
+        const typoLines = [];
+        if (typo.font_sans) typoLines.push(`--font-sans: "${typo.font_sans}", system-ui, -apple-system, sans-serif;`);
+        if (typo.font_mono) typoLines.push(`--font-mono: ${typo.font_mono};`);
+        if (typo.base_font_size_px !== undefined) typoLines.push(`--base-font-size: ${Number(typo.base_font_size_px)}px;`);
+        if (typo.radius_px !== undefined) typoLines.push(`--radius-ctl: ${Number(typo.radius_px)}px;`);
+
+        el.uiConfigVars.textContent = `
+          :root { ${typoLines.join("\n")} }
+          :root[data-theme="light"] { ${buildPaletteCss(light)} }
+          :root[data-theme="dark"] { ${buildPaletteCss(dark)} }
+        `;
+      }
+
+      function syncAutoRefreshTimer() {
+        if (state.autoRefreshTimer) {
+          clearInterval(state.autoRefreshTimer);
+          state.autoRefreshTimer = null;
+        }
+        const secs = Number(state.config?.behavior?.auto_refresh_seconds || 0);
+        if (secs > 0) {
+          state.autoRefreshTimer = setInterval(() => {
+            if (el.appShell.hidden || el.settingsDialog.open || state.submitting) return;
+            fetchState(true);
+          }, secs * 1000);
+        }
+      }
+
+      function applyConfig(cfg, { fromSettingsSave = false } = {}) {
+        state.config = cfg;
+        applyVisualConfig(cfg);
+
+        const storedTheme = (() => {
+          try { return localStorage.getItem("ticket_tracker_theme"); } catch (_) { return null; }
+        })();
+        applyTheme(storedTheme || cfg?.branding?.default_theme || "light");
+
+        if ((!state.monitorUserToggled || fromSettingsSave) && cfg?.behavior?.monitor_default_open) {
+          const isPhone = window.matchMedia("(max-width: 680px)").matches;
+          state.monitorOpen = isPhone
+            ? Boolean(cfg.behavior.monitor_default_open.mobile)
+            : Boolean(cfg.behavior.monitor_default_open.desktop);
+        }
+
+        const voiceOn = voiceProvider() !== "disabled";
+        el.titleMicBtn.hidden = !voiceOn;
+        el.notesMicBtn.hidden = !voiceOn;
+
+        if (!state.sortExplicit || fromSettingsSave) {
+          state.sort = defaultSort();
+          state.sortExplicit = false;
+        }
+        el.sortSelect.value = state.sort;
+
+        if (!hasDraftContent() && !state.draftRestored) {
+          state.draft.type = defaultTicketType();
+          state.draft.triage = defaultTriageLabel();
+        }
+        syncAutoRefreshTimer();
+      }
+
+      function formatTypeLabel(t) {
+        return String(t).split("-").map(w => w ? w[0].toUpperCase() + w.slice(1) : "").join(" ");
+      }
+
+      function populateDynamicSelects() {
+        const repoNames = state.repos.map(r => r.name);
+        el.repoFilter.innerHTML = `<option value="all">All repos</option>` +
+          repoNames.map(r => `<option value="${escapeHtml(r)}">${escapeHtml(r)}</option>`).join("");
+        if (!state.defaultRepoApplied && !state.repoExplicit) {
+          const defRepo = defaultRepoFilter();
+          if (defRepo !== "all" && repoNames.includes(defRepo)) {
+            state.repo = defRepo;
+          }
+          state.defaultRepoApplied = true;
+        }
+        if (state.repo !== "all" && repoNames.length > 0 && !repoNames.includes(state.repo)) {
+          state.repo = "all";
+        }
+        el.repoFilter.value = repoNames.includes(state.repo) ? state.repo : "all";
+
+        const stages = triageStages();
+        el.stageFilter.innerHTML = `<option value="all">All stages</option>` +
+          stages.map(s => `<option value="${escapeHtml(s)}">${escapeHtml(s)}</option>`).join("");
+        if (state.triage !== "all" && !stages.includes(state.triage)) {
+          state.triage = "all";
+        }
+        el.stageFilter.value = stages.includes(state.triage) ? state.triage : "all";
+
+        const types = typeLabels();
+        el.typeFilter.innerHTML = `<option value="all">All types</option>` +
+          types.map(t => `<option value="${escapeHtml(t)}">${escapeHtml(formatTypeLabel(t))}</option>`).join("");
+        if (state.type !== "all" && !types.includes(state.type)) {
+          state.type = "all";
+        }
+        el.typeFilter.value = types.includes(state.type) ? state.type : "all";
+
+        el.composeTypeGroup.style.gridTemplateColumns = `repeat(${Math.max(1, types.length)}, minmax(0, 1fr))`;
+        el.composeTypeGroup.innerHTML = types.map(t => `
+          <button type="button" class="seg-btn" data-type="${escapeHtml(t)}" aria-pressed="${state.draft.type === t}">${escapeHtml(formatTypeLabel(t))}</button>
+        `).join("");
+        if (!types.includes(state.draft.type)) {
+          state.draft.type = defaultTicketType();
+        }
+
+        el.composeRepo.innerHTML = repoNames
+          .map(r => `<option value="${escapeHtml(r)}">${escapeHtml(r)}</option>`).join("");
+        if (!state.draft.repo || !repoNames.includes(state.draft.repo)) {
+          state.draft.repo = (state.repo !== "all" && repoNames.includes(state.repo))
+            ? state.repo
+            : (repoNames[0] || "");
+        }
+
+        el.composeTriage.innerHTML = stages
+          .map(s => `<option value="${escapeHtml(s)}">${escapeHtml(s)}</option>`).join("");
+        if (!stages.includes(state.draft.triage)) {
+          state.draft.triage = defaultTriageLabel();
+        }
+      }
+
+      function safeHref(url) {
+        if (!url) return "";
+        if (window.TicketMarkdown && typeof window.TicketMarkdown.sanitizeUrl === "function") {
+          return window.TicketMarkdown.sanitizeUrl(url) || "";
+        }
+        const trimmed = String(url).trim();
+        return /^https?:\/\//i.test(trimmed) ? trimmed : "";
+      }
+
+      let toastTimer = null;
+      function showToast(msg, linkUrl) {
+        clearTimeout(toastTimer);
+        el.toastMsg.textContent = msg;
+        const safe = safeHref(linkUrl);
+        if (safe) {
+          el.toastLink.href = safe.replace(/&amp;/g, "&");
+          el.toastLink.hidden = false;
+        } else {
+          el.toastLink.removeAttribute("href");
+          el.toastLink.hidden = true;
+        }
+        el.toast.hidden = false;
+        toastTimer = setTimeout(() => { el.toast.hidden = true; }, 4500);
+      }
+
+      function syncMonitorToggleUI() {
+        el.monitorBody.hidden = !state.monitorOpen;
+        el.monitorCard.classList.toggle("is-collapsed", !state.monitorOpen);
+        el.toggleMonitorBtn.setAttribute("aria-expanded", String(state.monitorOpen));
+        el.toggleMonitorBtn.textContent = state.monitorOpen ? "Hide grid" : "Show grid";
+      }
+
+      function getFiltered() {
+        const q = state.search.trim().toLowerCase();
+        return sortItems(state.items.filter(item => {
+          if (state.repo !== "all" && item.repo !== state.repo) return false;
+          if (state.type !== "all" && item.type !== state.type) return false;
+          if (state.triage !== "all" && item.triage !== state.triage) return false;
+          if (state.staleOnly && !isStale(item)) return false;
+          if (q) {
+            const hay = `${item.repo} #${item.id} ${item.title} ${item.description} ${item.triage}`.toLowerCase();
+            if (!hay.includes(q)) return false;
+          }
+          return true;
+        }));
+      }
+
+      function renderMonitorStrip() {
+        const all = state.items;
+        const scoped = state.repo !== "all" ? all.filter(x => x.repo === state.repo) : all;
+        const staleList = scoped.filter(isStale);
+        const stages = triageStages();
+        const types = typeLabels();
+        const thresholds = staleThresholds();
+
+        const scopePrefix = state.repo !== "all" ? `${state.repo} · ` : "";
+        el.monitorSummary.textContent = `${scopePrefix}${scoped.length} items · ${staleList.length} stale ▲`;
+        const parts = [];
+        if (state.repo !== "all") parts.push(state.repo);
+        if (state.triage !== "all") parts.push(state.triage);
+        if (state.type !== "all") parts.push(state.type);
+        if (state.staleOnly) parts.push("stale ▲");
+        el.activeSlicePill.hidden = parts.length === 0;
+        el.activeSliceText.textContent = parts.join(" · ");
+
+        const kpis = stages.slice(0, 3).map(stage => {
+          const stageList = scoped.filter(x => x.triage === stage);
+          const stageStale = stageList.filter(isStale).length;
+          const thresholdVal = Number(thresholds[stage]);
+          const hasThreshold =
+            thresholds[stage] !== undefined &&
+            thresholds[stage] !== null &&
+            Number.isFinite(thresholdVal) &&
+            thresholdVal > 0;
+          const delta = hasThreshold
+            ? (stageStale ? `${stageStale} stale ▲` : "0 stale")
+            : (scoped.length ? `${Math.round((stageList.length / scoped.length) * 100)}% queue` : "0%");
+          return {
+            id: stage,
+            kind: "triage",
+            label: formatTypeLabel(stage),
+            value: stageList.length,
+            delta,
+            warn: stageStale > 0,
+            pressed: !state.staleOnly && state.triage === stage
+          };
+        });
+
+        const featuredType = types.includes("new-idea") ? "new-idea" : types[0];
+        if (featuredType) {
+          const typeList = scoped.filter(x => x.type === featuredType);
+          const typeDelta = featuredType === "new-idea"
+            ? (state.repo !== "all" ? state.repo : newIdeaRepo())
+            : (scoped.length ? `${Math.round((typeList.length / scoped.length) * 100)}% queue` : "0%");
+          kpis.push({
+            id: featuredType,
+            kind: "type",
+            label: featuredType === "new-idea" ? "New ideas" : formatTypeLabel(featuredType),
+            value: typeList.length,
+            delta: typeDelta,
+            warn: false,
+            pressed: !state.staleOnly && state.type === featuredType
+          });
+        }
+
+        const orderedThresholdKeys = [
+          ...stages.filter(st => Object.prototype.hasOwnProperty.call(thresholds, st)),
+          ...Object.keys(thresholds).filter(st => !stages.includes(st))
+        ];
+        const staleParts = orderedThresholdKeys
+          .map(st => [st, Number(thresholds[st])])
+          .filter(([, hrs]) => Number.isFinite(hrs) && hrs > 0)
+          .map(([st, hrs]) => `>${hrs}h ${(STAGE_SHORT[st] || st).toLowerCase()}`);
+
+        kpis.push({
+          id: "stale",
+          kind: "stale",
+          label: "Stale items",
+          value: staleList.length,
+          delta: staleParts.length > 0 ? staleParts.join(" / ") : "No stale thresholds",
+          warn: staleList.length > 0,
+          wide: true,
+          pressed: state.staleOnly
+        });
+
+        el.kpiGrid.innerHTML = kpis.map(k => `
+          <button type="button" class="kpi-tile ${k.wide ? "is-wide" : ""}" data-kpi-kind="${escapeHtml(k.kind)}" data-kpi-id="${escapeHtml(k.id)}" aria-pressed="${k.pressed}">
+            <div class="kpi-copy">
+              <span class="kpi-label">${escapeHtml(k.label)}</span>
+              <span class="kpi-delta ${k.warn ? "is-warn" : ""}">${escapeHtml(k.delta)}</span>
+            </div>
+            <span class="kpi-value num">${k.value}</span>
+          </button>
+        `).join("");
+
+        const repoNames = state.repos.map(r => r.name);
+        const isPhone = window.matchMedia("(max-width: 680px)").matches;
+        el.heatmapGrid.style.gridTemplateColumns = isPhone
+          ? `minmax(86px, 1.2fr) repeat(${stages.length}, minmax(36px, 1fr)) 26px`
+          : `minmax(145px, 1.35fr) repeat(${stages.length}, minmax(58px, 1fr)) 36px`;
+        let html = `<div class="hm-col-head is-left">Repository</div>` +
+          stages.map(s => `<div class="hm-col-head">${escapeHtml(STAGE_SHORT[s] || s)}</div>`).join("") +
+          `<div class="hm-col-head is-right">All</div>`;
+
+        repoNames.forEach(repo => {
+          const repoItems = all.filter(x => x.repo === repo);
+          html += `<button type="button" class="hm-repo-btn ${state.repo === repo ? "is-active" : ""}" data-hm-repo="${escapeHtml(repo)}">${escapeHtml(repo)}</button>`;
+          stages.forEach(stage => {
+            const cellItems = repoItems.filter(x => x.triage === stage);
+            const count = cellItems.length;
+            const staleCount = cellItems.filter(isStale).length;
+            const tier = count === 0 ? "" : count === 1 ? "tier-1" : count === 2 ? "tier-2" : "tier-3";
+            const selected = state.repo === repo && state.triage === stage && !state.staleOnly;
+            html += `
+              <button type="button"
+                class="heat-cell num ${tier} ${staleCount > 0 ? "is-stale-cell" : ""} ${selected ? "is-selected-cell" : ""}"
+                data-hm-repo="${escapeHtml(repo)}"
+                data-hm-stage="${escapeHtml(stage)}"
+                ${count === 0 ? "disabled" : ""}
+                aria-label="${escapeHtml(repo)} ${escapeHtml(stage)}: ${count} items${staleCount ? `, ${staleCount} stale` : ""}">
+                <span>${count === 0 ? "—" : count}</span>
+                ${staleCount > 0 ? `<span class="stale-mark" aria-hidden="true">▲</span>` : ""}
+              </button>`;
+          });
+          html += `<div class="hm-total num">${repoItems.length}</div>`;
+        });
+        el.heatmapGrid.innerHTML = html;
+      }
+
+      function renderQueue() {
+        const filtered = getFiltered();
+        const total = state.items.length;
+        const hasFilter = state.repo !== "all" || state.type !== "all" || state.triage !== "all" || state.staleOnly || state.search.trim() !== "";
+        el.queueCountLabel.textContent = hasFilter ? `${filtered.length} of ${total}` : `${total} items`;
+        el.clearFiltersBtn.hidden = !hasFilter;
+        el.searchClearBtn.hidden = state.search.trim() === "";
+        el.stageFilter.value = triageStages().includes(state.triage) ? state.triage : "all";
+
+        if (filtered.length > 0 && !filtered.some(x => x.key === state.selectedKey)) {
+          state.selectedKey = filtered[0].key;
+        }
+
+        if (filtered.length === 0) {
+          el.queueList.innerHTML = `
+            <div class="empty-box">
+              <div style="font-weight:560; color:var(--color-ink);">No tickets match current filters</div>
+              <div style="font-size:13px;">Clear filters or submit a new ticket.</div>
+              <div style="display:flex; gap:8px;">
+                <button type="button" class="btn-ghost" id="empty-reset-btn">Clear filters</button>
+                <button type="button" class="ts-button" id="empty-new-btn">+ New ticket</button>
+              </div>
+            </div>`;
+          el.detailPosition.textContent = "0 of 0";
+          return;
+        }
+
+        const idx = filtered.findIndex(x => x.key === state.selectedKey);
+        el.detailPosition.textContent = state.mode === "inspect" ? `${idx + 1} of ${filtered.length}` : "New draft";
+
+        const stages = triageStages();
+        const hasAgentStage = stages.includes("ready-for-agent");
+        const hasHumanStage = stages.includes("ready-for-human");
+        el.queueList.innerHTML = filtered.map(item => {
+          const selected = item.key === state.selectedKey;
+          const stale = isStale(item);
+          const showQuick =
+            (item.triage === defaultTriageLabel() || item.triage === "needs-info") &&
+            (hasAgentStage || hasHumanStage);
+          return `
+            <article class="queue-row ${selected ? "is-selected" : ""}">
+              <button type="button" class="row-main" data-select-key="${escapeHtml(item.key)}">
+                <div class="row-top">
+                  <span class="row-key">
+                    <span class="repo-chip">${escapeHtml(item.repo)}</span>
+                    <span class="muted-meta num">#${item.id}</span>
+                  </span>
+                  <span class="row-age num ${stale ? "is-stale" : ""}">${stale ? "▲ " : ""}${item.ageHours}h</span>
+                </div>
+                <div class="row-title">${escapeHtml(item.title)}</div>
+              </button>
+              <div class="row-bottom">
+                <span class="row-chips">
+                  <span class="chip type-${escapeHtml(item.type)}">${escapeHtml(item.type)}</span>
+                  <span class="chip triage-${escapeHtml(item.triage)}">${escapeHtml(item.triage)}</span>
+                </span>
+                ${showQuick ? `
+                  <span class="row-quick-actions">
+                    ${hasAgentStage ? `<button type="button" class="mini-act" data-quick-label="ready-for-agent" data-key="${escapeHtml(item.key)}" ${state.busyTriage ? "disabled" : ""}>→ Agent</button>` : ""}
+                    ${hasHumanStage ? `<button type="button" class="mini-act" data-quick-label="ready-for-human" data-key="${escapeHtml(item.key)}" ${state.busyTriage ? "disabled" : ""}>→ Human</button>` : ""}
+                  </span>
+                ` : ""}
+              </div>
+            </article>`;
+        }).join("");
+      }
+
+      function renderInspector() {
+        const filtered = getFiltered();
+        const item = filtered.find(x => x.key === state.selectedKey) || state.items.find(x => x.key === state.selectedKey);
+        if (!item) {
+          el.inspectorView.innerHTML = `
+            <div class="empty-box">
+              <div style="font-weight:500; color:var(--color-ink);">No ticket selected</div>
+              <div style="font-size:13px;">Pick an item from the queue or create a new ticket.</div>
+              <button type="button" class="btn-ghost" id="insp-new-btn">+ New ticket</button>
+            </div>`;
+          return;
+        }
+        const idx = filtered.findIndex(x => x.key === item.key);
+        const stale = isStale(item);
+        const untriagedStage = defaultTriageLabel();
+        const nextUntriaged = filtered.find(x => x.key !== item.key && x.triage === untriagedStage) ||
+                              state.items.find(x => x.key !== item.key && x.triage === untriagedStage);
+        const hasAgentStage = triageStages().includes("ready-for-agent");
+        const labelsText = (item.labels && item.labels.length) ? item.labels.join(", ") : "—";
+
+        const safeIssueUrl = safeHref(item.html_url);
+        el.inspectorView.innerHTML = `
+          <div class="detail-scope-row">
+            <span><span class="mono-code">${escapeHtml(item.full_repo)}#${item.id}</span> · ${escapeHtml(item.reporter)}</span>
+            ${safeIssueUrl ? `<a class="btn-ghost" href="${safeIssueUrl}" target="_blank" rel="noopener noreferrer" style="min-height:30px; padding:3px 10px; font-size:12.5px; text-decoration:none;">Open in Gitea ↗</a>` : ""}
+          </div>
+          <h2 class="detail-title ts-title">${escapeHtml(item.title)}</h2>
+          <div class="meta-strip">
+            <span class="chip type-${escapeHtml(item.type)}">${escapeHtml(item.type)}</span>
+            <span class="chip triage-${escapeHtml(item.triage)}">${escapeHtml(item.triage)}</span>
+            <span class="chip num" style="${stale ? "background:var(--color-down-soft); color:var(--color-down); border-color:rgb(201 51 58 / 0.3);" : ""}">${stale ? "▲ Stale · " : ""}${item.ageHours}h</span>
+          </div>
+          <div class="triage-box">
+            <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; font-size:12.5px; color:var(--color-ink-2); font-weight:500;">
+              <span>Triage state</span>
+              ${nextUntriaged ? `<button type="button" class="btn-ghost" id="next-untriaged-btn" style="min-height:28px; padding:2px 8px; font-size:12px;">Next untriaged →</button>` : ""}
+            </div>
+            <div class="label-actions" role="group" aria-label="Set triage label">
+              ${triageStages().map(lbl => `
+                <button type="button" class="label-btn" data-set-label="${escapeHtml(lbl)}" aria-pressed="${item.triage === lbl}" ${state.busyTriage ? "disabled" : ""}>${escapeHtml(lbl)}</button>
+              `).join("")}
+            </div>
+          </div>
+          <div class="brief-grid" aria-label="Ticket details">
+            <div class="brief-row is-desc-row">
+              <div class="brief-key">
+                <span>Description</span>
+                <button type="button" class="btn-ghost" id="expand-desc-btn" style="min-height:26px; padding:2px 8px; font-size:11.5px;">Full screen</button>
+              </div>
+              <div class="brief-val brief-notes md-body" id="detail-notes">${renderMarkdown(item.description, "—")}</div>
+            </div>
+            <div class="brief-row"><div class="brief-key">Labels</div><div class="brief-val"><span class="mono-code">${escapeHtml(labelsText)}</span></div></div>
+            <div class="brief-row"><div class="brief-key">Gitea URL</div><div class="brief-val muted-meta" style="font-size:12.5px;">${escapeHtml(item.html_url)}</div></div>
+          </div>
+          <div class="detail-footer">
+            <div style="display:inline-flex; gap:6px;">
+              <button type="button" class="btn-ghost" id="prev-item-btn" ${idx <= 0 ? "disabled" : ""}>← Prev</button>
+              <button type="button" class="btn-ghost" id="next-item-btn" ${idx < 0 || idx >= filtered.length - 1 ? "disabled" : ""}>Next →</button>
+            </div>
+            <div style="display:inline-flex; gap:8px; flex-wrap:wrap;">
+              <button type="button" class="btn-danger-ghost ${state.confirmCloseKey === item.key ? "is-confirm" : ""}" id="close-issue-btn" ${state.busyClose ? "disabled" : ""}>${state.busyClose ? "Closing…" : state.confirmCloseKey === item.key ? "Confirm close?" : "Close ticket"}</button>
+              ${hasAgentStage ? `<button type="button" class="ts-button is-secondary" id="quick-ready-agent-btn" ${item.triage === "ready-for-agent" || state.busyTriage ? "disabled" : ""}>Mark ready-for-agent</button>` : ""}
+            </div>
+          </div>`;
+      }
+
+      function hasDraftContent() {
+        return state.draft.title.trim().length > 0 || state.draft.notes.trim().length > 0;
+      }
+
+      function checkDuplicateMatch() {
+        if (!duplicateWarningEnabled()) {
+          el.dupWarning.hidden = true;
+          return null;
+        }
+        const raw = state.draft.title.trim().toLowerCase();
+        if (raw.length < 4) {
+          el.dupWarning.hidden = true;
+          return null;
+        }
+        const tokens = raw.split(/\W+/).filter(t => t.length >= 4);
+        if (tokens.length === 0) {
+          el.dupWarning.hidden = true;
+          return null;
+        }
+        const targetRepo = state.draft.type === "new-idea" ? newIdeaRepo() : state.draft.repo;
+        let best = null;
+        let bestScore = 0;
+        for (const item of state.items) {
+          const tLower = item.title.toLowerCase();
+          let hits = 0;
+          for (const tok of tokens) {
+            if (tLower.includes(tok)) hits++;
+          }
+          const score = hits + (item.repo === targetRepo ? 0.5 : 0);
+          if (hits >= 2 && score > bestScore) {
+            bestScore = score;
+            best = item;
+          }
+        }
+        if (best) {
+          el.dupMatchKey.textContent = `${best.repo}#${best.id}`;
+          el.dupMatchTitle.textContent = best.title;
+          el.dupInspectBtn.dataset.key = best.key;
+          el.dupWarning.hidden = false;
+        } else {
+          el.dupWarning.hidden = true;
+        }
+        return best;
+      }
+
+      function syncComposerControls({ persist = false } = {}) {
+        const isIdea = state.draft.type === "new-idea";
+        const ideaRepo = newIdeaRepo();
+        const effectiveRepo = isIdea ? ideaRepo : state.draft.repo;
+        const configuredOwner = state.config?.routing?.owner;
+        const owner = state.repos.find(r => r.name === effectiveRepo)?.owner
+          || (configuredOwner && configuredOwner !== "auto" ? configuredOwner : "owner");
+
+        el.composeTypeGroup.querySelectorAll(".seg-btn").forEach(btn => {
+          btn.setAttribute("aria-pressed", String(btn.dataset.type === state.draft.type));
+        });
+        if ([...el.composeRepo.options].some(o => o.value === effectiveRepo)) {
+          el.composeRepo.value = effectiveRepo;
+        }
+        el.composeRepo.disabled = isIdea;
+        el.ideaRouteBadge.hidden = !isIdea;
+        el.composeTriage.value = state.draft.triage;
+        el.composeTitle.value = state.draft.title;
+        el.composeNotes.value = state.draft.notes;
+        el.titleCharCount.textContent = `${state.draft.title.length} / 240`;
+        el.composeTargetPreview.textContent = effectiveRepo
+          ? `Target: ${owner}/${effectiveRepo} · ${state.draft.type}`
+          : "Select repository";
+
+        const dirty = hasDraftContent();
+        el.draftIndicator.hidden = !dirty;
+        el.draftStatusLabel.textContent = dirty ? "Draft preserved" : "New draft";
+        if (state.composeDescTab === "preview") {
+          el.composeDescPreview.innerHTML = renderMarkdown(state.draft.notes, "Nothing to preview yet.");
+        }
+        checkDuplicateMatch();
+        if (persist) saveDraftToStorage();
+      }
+
+      function setComposeFullscreen(enabled) {
+        const active = Boolean(enabled) && state.mode === "compose";
+        state.composeFullscreen = active;
+        el.detailPanel.classList.toggle("is-compose-fullscreen", active);
+        el.composeBackdrop.hidden = !active;
+        el.composeFullscreenBtn.hidden = state.mode !== "compose";
+        el.composeFullscreenBtn.textContent = active ? "Minimize" : "Full screen";
+        el.composeFullscreenBtn.setAttribute(
+          "aria-label",
+          active ? "Minimize composer to side panel" : "Expand composer to full screen"
+        );
+      }
+
+      function setMode(mode, focusComposer, fullscreen) {
+        state.mode = mode;
+        el.tabInspect.setAttribute("aria-selected", String(mode === "inspect"));
+        el.tabCompose.setAttribute("aria-selected", String(mode === "compose"));
+        el.inspectorView.hidden = mode !== "inspect";
+        el.composerView.hidden = mode !== "compose";
+        if (mode === "compose") {
+          setComposeFullscreen(fullscreen !== undefined ? fullscreen : state.composeFullscreen);
+          syncComposerControls();
+          if (focusComposer) el.composeTitle.focus();
+        } else {
+          setComposeFullscreen(false);
+          renderInspector();
+        }
+        renderQueue();
+      }
+
+      function setMobileView(view) {
+        const normalized = view === "detail" ? "detail" : "list";
+        state.mobileView = normalized;
+        el.appShell.setAttribute("data-mobile-view", normalized);
+      }
+
+      function clearAllFilters() {
+        state.repo = "all";
+        state.type = "all";
+        state.triage = "all";
+        state.staleOnly = false;
+        state.search = "";
+        el.repoFilter.value = "all";
+        el.stageFilter.value = "all";
+        el.typeFilter.value = "all";
+        el.searchInput.value = "";
+        renderAll();
+        syncUrlState({ push: false });
+      }
+
+      function navigateHome() {
+        suppressUrlSync = true;
+        try {
+          closeDescModal({ sync: false });
+          if (el.settingsDialog.open) settingsCtrl.discardAndCloseSettings();
+          state.composeFullscreen = false;
+          state.repo = "all";
+          state.repoExplicit = false;
+          state.type = "all";
+          state.triage = "all";
+          state.staleOnly = false;
+          state.search = "";
+          state.sort = defaultSort();
+          state.sortExplicit = false;
+          state.confirmCloseKey = null;
+          state.issueExplicit = false;
+          state.mobileView = "list";
+
+          el.repoFilter.value = "all";
+          el.stageFilter.value = "all";
+          el.typeFilter.value = "all";
+          el.searchInput.value = "";
+          el.sortSelect.value = state.sort;
+          setMobileView("list");
+
+          const sorted = sortItems(state.items);
+          state.selectedKey = sorted.length > 0 ? sorted[0].key : null;
+
+          setMode("inspect", false, false);
+          renderAll();
+        } finally {
+          suppressUrlSync = false;
+        }
+        syncUrlState({ push: true });
+      }
+
+      function applyUrlStateFromLocation() {
+        const u = readUrlState(window.location.search);
+        suppressUrlSync = true;
+        try {
+          const repoNames = state.repos.map(r => r.name);
+          const stages = triageStages();
+          state.repo = (u.repo === "all" || repoNames.length === 0 || repoNames.includes(u.repo)) ? u.repo : "all";
+          state.triage = (u.stage === "all" || stages.includes(u.stage)) ? u.stage : "all";
+          state.type = u.type;
+          state.staleOnly = u.stale;
+          state.search = u.q;
+          if (u.sort) {
+            state.sort = u.sort;
+            state.sortExplicit = true;
+          } else {
+            state.sort = defaultSort();
+            state.sortExplicit = false;
+          }
+          state.confirmCloseKey = null;
+
+          el.repoFilter.value = state.repo;
+          el.stageFilter.value = state.triage;
+          el.typeFilter.value = state.type;
+          el.searchInput.value = state.search;
+          el.sortSelect.value = state.sort;
+
+          setMobileView(u.view);
+
+          if (u.issue) {
+            const found = state.items.find(x => x.key === u.issue);
+            if (found) {
+              state.selectedKey = found.key;
+              state.issueExplicit = true;
+            } else {
+              const filtered = getFiltered();
+              state.selectedKey = filtered.length > 0 ? filtered[0].key : null;
+              state.issueExplicit = false;
+            }
+          } else {
+            state.issueExplicit = false;
+            const filtered = getFiltered();
+            state.selectedKey = filtered.length > 0 ? filtered[0].key : null;
+          }
+
+          setMode(u.mode, false, u.full);
+          renderAll();
+
+          if (u.desc && state.mode === "inspect" && state.selectedKey) {
+            const item = state.items.find(x => x.key === state.selectedKey);
+            if (item) {
+              openDescModal(item, { sync: false });
+            } else {
+              closeDescModal({ sync: false });
+            }
+          } else {
+            closeDescModal({ sync: false });
+          }
+
+          if (state.mode === "inspect" && state.selectedKey) {
+            scrollSelectedRowIntoView();
+          }
+        } finally {
+          suppressUrlSync = false;
+        }
+      }
+
+      function renderAll() {
+        syncMonitorToggleUI();
+        renderMonitorStrip();
+        renderQueue();
+        if (state.mode === "inspect") renderInspector();
+        else syncComposerControls();
+      }
+
+      function showAuthGate(message, provider = "gitea", loginUrl = "/auth/login") {
+        const label = provider.charAt(0).toUpperCase() + provider.slice(1);
+        el.authProviderChip.textContent = `${label} OAuth`;
+        el.authLoginBtn.textContent = `Sign in with ${label}`;
+        const baseLogin = loginUrl || "/auth/login";
+        const currentPath = window.location.pathname + window.location.search;
+        if (currentPath && currentPath !== "/") {
+          const sep = baseLogin.includes("?") ? "&" : "?";
+          el.authLoginBtn.href = `${baseLogin}${sep}next=${encodeURIComponent(currentPath)}`;
+        } else {
+          el.authLoginBtn.href = baseLogin;
+        }
+        if (message) {
+          el.authErrorText.textContent = message;
+          el.authErrorBox.hidden = false;
+        } else {
+          el.authErrorBox.hidden = true;
+        }
+        el.appShell.hidden = true;
+        el.authGate.hidden = false;
+      }
+
+      function showAppShell(user, mode) {
+        el.authGate.hidden = true;
+        el.appShell.hidden = false;
+        if (mode === "oauth" && user && user.login) {
+          el.logoutBtn.textContent = `${user.login} · Sign out`;
+          el.logoutBtn.hidden = false;
+        } else {
+          el.logoutBtn.hidden = true;
+        }
+      }
+
+      async function fetchState(silent = false) {
+        el.refreshBtn.disabled = true;
+        if (state.items.length === 0) {
+          el.queueList.innerHTML = `<div class="empty-box"><div style="font-weight:500; color:var(--color-ink);">Loading Gitea issues…</div></div>`;
+        }
+        try {
+          const res = await fetch("/api/state");
+          if (res.status === 401) {
+            showAuthGate("Session expired — sign in again.");
+            return;
+          }
+          const data = await res.json();
+          if (!res.ok) throw new Error(data.detail || `HTTP ${res.status}`);
+
+          if (data.config) applyConfig(data.config);
+          state.repos = Array.isArray(data.repos) ? data.repos : [];
+          state.allRepos = Array.isArray(data.all_repos) ? data.all_repos : state.repos;
+          state.items = Array.isArray(data.issues) ? data.issues : [];
+          populateDynamicSelects();
+
+          el.connectionPill.hidden = true;
+
+          const requestedIssue = state.pendingUrlIssue;
+          const requestedDesc = state.pendingUrlDesc;
+          state.pendingUrlIssue = null;
+          state.pendingUrlDesc = false;
+
+          let foundRequested = null;
+          let missingIssueToast = false;
+          if (requestedIssue) {
+            foundRequested = state.items.find(x => x.key === requestedIssue) || null;
+            if (foundRequested) {
+              state.selectedKey = foundRequested.key;
+              state.issueExplicit = true;
+            } else {
+              missingIssueToast = true;
+              state.selectedKey = null;
+              state.issueExplicit = false;
+              state.descOpen = false;
+            }
+          }
+
+          if (!state.selectedKey && state.items.length > 0) {
+            const filtered = getFiltered();
+            state.selectedKey = filtered.length > 0 ? filtered[0].key : sortItems(state.items)[0].key;
+          }
+          renderAll();
+
+          if (foundRequested && state.selectedKey === foundRequested.key) {
+            scrollSelectedRowIntoView();
+            if (requestedDesc && state.mode === "inspect") {
+              openDescModal(foundRequested, { sync: false });
+            }
+          } else if (missingIssueToast) {
+            closeDescModal({ sync: false });
+            syncUrlState({ push: false });
+            showToast("Ticket not found in open queue");
+          } else if (requestedDesc) {
+            closeDescModal({ sync: false });
+            syncUrlState({ push: false });
+          } else if (state.descOpen && el.descDialog.open) {
+            const currentItem = state.items.find(x => x.key === state.selectedKey);
+            if (currentItem) {
+              openDescModal(currentItem, { sync: false });
+            } else {
+              closeDescModal({ sync: false });
+              syncUrlState({ push: false });
+            }
+          }
+
+          if (!silent && !missingIssueToast) showToast(`Synced ${state.items.length} open issues`);
+        } catch (err) {
+          el.connectionPill.hidden = false;
+          el.connectionText.textContent = "Gitea error";
+          if (!silent) showToast(err.message || "Failed to load Gitea state");
+        } finally {
+          el.refreshBtn.disabled = false;
+        }
+      }
+
+      async function closeTicket(key) {
+        const item = state.items.find(x => x.key === key);
+        if (!item || state.busyClose) return;
+        state.busyClose = true;
+        renderAll();
+        try {
+          const url = `/api/issues/${encodeURIComponent(item.owner)}/${encodeURIComponent(item.repo)}/${item.id}/close`;
+          const res = await fetch(url, { method: "POST" });
+          const data = await res.json();
+          if (!res.ok) throw new Error(data.detail || `HTTP ${res.status}`);
+          const filteredBefore = getFiltered();
+          const oldIdx = filteredBefore.findIndex(x => x.key === key);
+          state.items = state.items.filter(x => x.key !== key);
+          state.confirmCloseKey = null;
+          closeDescModal({ sync: false });
+          const filteredAfter = getFiltered();
+          state.selectedKey = filteredAfter.length > 0
+            ? filteredAfter[Math.min(Math.max(oldIdx, 0), filteredAfter.length - 1)].key
+            : null;
+          if (!state.selectedKey) {
+            state.issueExplicit = false;
+          }
+          syncUrlState({ push: false });
+          showToast(`Closed ${item.repo}#${item.id}`, item.html_url);
+        } catch (err) {
+          showToast(`Close failed: ${err.message}`);
+        } finally {
+          state.busyClose = false;
+          renderAll();
+        }
+      }
+
+      async function updateTicketLabel(key, nextLabel) {
+        const item = state.items.find(x => x.key === key);
+        if (!item || item.triage === nextLabel || state.busyTriage) return;
+        state.busyTriage = true;
+        renderAll();
+        try {
+          const url = `/api/issues/${encodeURIComponent(item.owner)}/${encodeURIComponent(item.repo)}/${item.id}/triage`;
+          const res = await fetch(url, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ triage: nextLabel })
+          });
+          const data = await res.json();
+          if (!res.ok) throw new Error(data.detail || `HTTP ${res.status}`);
+          const idx = state.items.findIndex(x => x.key === key);
+          if (idx >= 0 && data.issue) {
+            state.items[idx] = data.issue;
+            state.selectedKey = data.issue.key;
+          }
+          showToast(`${item.repo}#${item.id} → ${nextLabel}`);
+        } catch (err) {
+          showToast(`Triage update failed: ${err.message}`);
+        } finally {
+          state.busyTriage = false;
+          renderAll();
+        }
+      }
+
+      function appendFieldText(field, text) {
+        const clean = text.trim();
+        if (!clean) return;
+        if (field === "title") {
+          const cur = state.draft.title.trim();
+          state.draft.title = (cur ? `${cur} ${clean}` : clean).slice(0, 240);
+        } else {
+          const cur = state.draft.notes.trim();
+          state.draft.notes = cur ? `${cur}\n${clean}` : clean;
+        }
+        el.composeError.hidden = true;
+        syncComposerControls({ persist: true });
+      }
+
+      const dictation = window.TicketDictation.createController({
+        state,
+        el,
+        escapeHtml,
+        getVoiceProvider: voiceProvider,
+        appendFieldText,
+        showToast
+      });
+
+      const settingsCtrl = window.TicketSettings.createController({
+        state,
+        el,
+        escapeHtml,
+        applyVisualConfig,
+        applyConfig,
+        defaultRepoFilter,
+        fetchState,
+        syncUrlState,
+        showAuthGate,
+        showToast,
+        loadMicDevices: dictation.loadMicDevices
+      });
+
+      // Event listeners
+      el.pageTitle.addEventListener("click", e => {
+        if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+        e.preventDefault();
+        navigateHome();
+      });
+
+      UrlState.bindPopstate(() => {
+        if (!el.appShell.hidden) {
+          applyUrlStateFromLocation();
+        }
+      });
+
+      el.logoutBtn.addEventListener("click", async () => {
+        el.logoutBtn.disabled = true;
+        try {
+          await fetch("/auth/logout", { method: "POST" });
+        } finally {
+          el.logoutBtn.disabled = false;
+          state.items = [];
+          state.repos = [];
+          showAuthGate("", state.config?.auth?.provider || "gitea", "/auth/login");
+        }
+      });
+
+      el.refreshBtn.addEventListener("click", () => fetchState(false));
+      el.themeToggle.addEventListener("click", () => {
+        const next = document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark";
+        applyTheme(next);
+        try { localStorage.setItem("ticket_tracker_theme", next); } catch (_) {}
+      });
+      el.toggleMonitorBtn.addEventListener("click", () => {
+        state.monitorUserToggled = true;
+        state.monitorOpen = !state.monitorOpen;
+        syncMonitorToggleUI();
+      });
+      el.clearSliceBtn.addEventListener("click", clearAllFilters);
+      el.clearFiltersBtn.addEventListener("click", clearAllFilters);
+      el.searchClearBtn.addEventListener("click", () => {
+        state.search = "";
+        el.searchInput.value = "";
+        renderAll();
+        syncUrlState({ push: false });
+      });
+
+      el.kpiGrid.addEventListener("click", e => {
+        const btn = e.target.closest("[data-kpi-id]");
+        if (!btn) return;
+        const { kpiKind, kpiId } = btn.dataset;
+        if (kpiKind === "stale") {
+          state.staleOnly = !state.staleOnly;
+          state.triage = "all";
+          state.type = "all";
+        } else if (kpiKind === "type") {
+          const next = state.type === kpiId && !state.staleOnly ? "all" : kpiId;
+          state.staleOnly = false;
+          state.triage = "all";
+          state.type = next;
+        } else {
+          const next = state.triage === kpiId && !state.staleOnly ? "all" : kpiId;
+          state.staleOnly = false;
+          state.type = "all";
+          state.triage = next;
+        }
+        el.typeFilter.value = state.type;
+        renderAll();
+        syncUrlState({ push: false });
+      });
+
+      el.heatmapGrid.addEventListener("click", e => {
+        const repoBtn = e.target.closest("[data-hm-repo]:not(.heat-cell)");
+        if (repoBtn) {
+          const r = repoBtn.dataset.hmRepo;
+          state.repo = state.repo === r ? "all" : r;
+          el.repoFilter.value = state.repo;
+          renderAll();
+          syncUrlState({ push: false });
+          return;
+        }
+        const cell = e.target.closest(".heat-cell");
+        if (!cell || cell.disabled) return;
+        const { hmRepo, hmStage } = cell.dataset;
+        const same = state.repo === hmRepo && state.triage === hmStage && !state.staleOnly;
+        state.staleOnly = false;
+        if (same) {
+          state.repo = "all";
+          state.triage = "all";
+        } else {
+          state.repo = hmRepo;
+          state.triage = hmStage;
+        }
+        el.repoFilter.value = state.repo;
+        setMobileView("list");
+        renderAll();
+        syncUrlState({ push: false });
+      });
+
+      el.repoFilter.addEventListener("change", () => {
+        state.repo = el.repoFilter.value;
+        state.repoExplicit = state.repo !== "all";
+        state.confirmCloseKey = null;
+        renderAll();
+        syncUrlState({ push: false });
+      });
+      el.stageFilter.addEventListener("change", () => {
+        state.triage = el.stageFilter.value;
+        state.staleOnly = false;
+        state.confirmCloseKey = null;
+        renderAll();
+        syncUrlState({ push: false });
+      });
+      el.typeFilter.addEventListener("change", () => {
+        state.type = el.typeFilter.value;
+        state.confirmCloseKey = null;
+        renderAll();
+        syncUrlState({ push: false });
+      });
+      el.searchInput.addEventListener("input", () => {
+        state.search = el.searchInput.value;
+        renderAll();
+        syncUrlState({ push: false });
+      });
+      el.sortSelect.addEventListener("change", () => {
+        state.sort = el.sortSelect.value;
+        state.sortExplicit = state.sort !== defaultSort();
+        renderAll();
+        syncUrlState({ push: false });
+      });
+
+      el.descDialogClose.addEventListener("click", () => el.descDialog.close());
+      el.descDialog.addEventListener("click", e => {
+        if (e.target === el.descDialog) el.descDialog.close();
+      });
+      el.descDialog.addEventListener("close", () => {
+        if (state.descOpen) {
+          state.descOpen = false;
+          syncUrlState({ push: true });
+        }
+        const trigger = document.getElementById("expand-desc-btn");
+        if (trigger) trigger.focus();
+      });
+
+      el.queueList.addEventListener("click", e => {
+        if (e.target.closest("#empty-reset-btn")) { clearAllFilters(); return; }
+        if (e.target.closest("#empty-new-btn")) {
+          setMobileView("detail");
+          setMode("compose", true, composeDefaultFullscreen());
+          syncUrlState({ push: true });
+          return;
+        }
+        const quickBtn = e.target.closest("[data-quick-label]");
+        if (quickBtn) {
+          updateTicketLabel(quickBtn.dataset.key, quickBtn.dataset.quickLabel);
+          return;
+        }
+        const rowBtn = e.target.closest("[data-select-key]");
+        if (rowBtn) {
+          state.selectedKey = rowBtn.dataset.selectKey;
+          state.issueExplicit = true;
+          state.confirmCloseKey = null;
+          setMobileView("detail");
+          setMode("inspect");
+          syncUrlState({ push: true });
+        }
+      });
+
+      el.inspectorView.addEventListener("click", e => {
+        if (e.target.closest("#insp-new-btn")) {
+          setMode("compose", true, composeDefaultFullscreen());
+          syncUrlState({ push: true });
+          return;
+        }
+        if (e.target.closest("#expand-desc-btn") && state.selectedKey) {
+          const item = state.items.find(x => x.key === state.selectedKey);
+          if (item) {
+            openDescModal(item, { sync: true, push: true });
+          }
+          return;
+        }
+        if (e.target.closest("#close-issue-btn") && state.selectedKey) {
+          if (state.confirmCloseKey === state.selectedKey) {
+            closeTicket(state.selectedKey);
+          } else {
+            state.confirmCloseKey = state.selectedKey;
+            renderInspector();
+          }
+          return;
+        }
+        const labelBtn = e.target.closest("[data-set-label]");
+        if (labelBtn && state.selectedKey) {
+          state.confirmCloseKey = null;
+          updateTicketLabel(state.selectedKey, labelBtn.dataset.setLabel);
+          return;
+        }
+        if (e.target.closest("#quick-ready-agent-btn") && state.selectedKey) {
+          state.confirmCloseKey = null;
+          updateTicketLabel(state.selectedKey, "ready-for-agent");
+          return;
+        }
+        if (e.target.closest("#prev-item-btn") || e.target.closest("#next-item-btn")) {
+          const list = getFiltered();
+          const idx = list.findIndex(x => x.key === state.selectedKey);
+          const dir = e.target.closest("#prev-item-btn") ? -1 : 1;
+          if (idx + dir >= 0 && idx + dir < list.length) {
+            state.selectedKey = list[idx + dir].key;
+            state.issueExplicit = true;
+            state.confirmCloseKey = null;
+            renderAll();
+            scrollSelectedRowIntoView();
+            syncUrlState({ push: true });
+          }
+          return;
+        }
+        if (e.target.closest("#next-untriaged-btn")) {
+          const list = getFiltered();
+          const untriagedStage = defaultTriageLabel();
+          const next = list.find(x => x.key !== state.selectedKey && x.triage === untriagedStage) ||
+                       state.items.find(x => x.key !== state.selectedKey && x.triage === untriagedStage);
+          if (next) {
+            state.selectedKey = next.key;
+            state.issueExplicit = true;
+            state.confirmCloseKey = null;
+            renderAll();
+            scrollSelectedRowIntoView();
+            syncUrlState({ push: true });
+          }
+        }
+      });
+
+      el.tabInspect.addEventListener("click", () => {
+        setMode("inspect");
+        syncUrlState({ push: true });
+      });
+      el.tabCompose.addEventListener("click", () => {
+        setMode("compose", true, false);
+        syncUrlState({ push: true });
+      });
+      el.newTicketBtn.addEventListener("click", () => {
+        setMobileView("detail");
+        setMode("compose", true, composeDefaultFullscreen());
+        syncUrlState({ push: true });
+      });
+      el.composeFullscreenBtn.addEventListener("click", () => {
+        setComposeFullscreen(!state.composeFullscreen);
+        syncUrlState({ push: false });
+      });
+      el.composeBackdrop.addEventListener("click", () => {
+        setComposeFullscreen(false);
+        syncUrlState({ push: false });
+      });
+      document.addEventListener("keydown", e => {
+        if (e.key === "Escape" && state.composeFullscreen && !el.descDialog.open) {
+          setComposeFullscreen(false);
+          syncUrlState({ push: false });
+        }
+      });
+      el.mobileBackBtn.addEventListener("click", () => {
+        setComposeFullscreen(false);
+        setMobileView("list");
+        syncUrlState({ push: true });
+      });
+
+      el.composeTypeGroup.addEventListener("click", e => {
+        const btn = e.target.closest("[data-type]");
+        if (!btn) return;
+        state.draft.type = btn.dataset.type;
+        syncComposerControls({ persist: true });
+      });
+      el.composeRepo.addEventListener("change", () => { state.draft.repo = el.composeRepo.value; syncComposerControls({ persist: true }); });
+      el.composeTriage.addEventListener("change", () => { state.draft.triage = el.composeTriage.value; syncComposerControls({ persist: true }); });
+      el.composeTitle.addEventListener("input", () => {
+        state.draft.title = el.composeTitle.value;
+        el.composeError.hidden = true;
+        syncComposerControls({ persist: true });
+      });
+      el.composeNotes.addEventListener("input", () => {
+        state.draft.notes = el.composeNotes.value;
+        el.composeError.hidden = true;
+        syncComposerControls({ persist: true });
+      });
+
+      el.dupInspectBtn.addEventListener("click", () => {
+        const key = el.dupInspectBtn.dataset.key;
+        if (key) {
+          state.selectedKey = key;
+          state.issueExplicit = true;
+          setMobileView("detail");
+          setMode("inspect");
+          syncUrlState({ push: true });
+        }
+      });
+
+      el.discardDraftBtn.addEventListener("click", () => {
+        dictation.cleanupAudioNodes();
+        state.activeMicField = null;
+        dictation.resetMicButtons();
+        state.draft.type = defaultTicketType();
+        state.draft.repo = state.repo !== "all" ? state.repo : "";
+        state.draft.triage = defaultTriageLabel();
+        state.draft.title = "";
+        state.draft.notes = "";
+        clearDraftStorage();
+        setComposeDescTab("write", { persist: false });
+        el.dupOverrideChk.checked = false;
+        el.composeError.hidden = true;
+        el.micStatusBar.hidden = true;
+        syncComposerControls();
+        setMode("inspect");
+        syncUrlState({ push: true });
+      });
+
+      el.composeDescWriteBtn.addEventListener("click", () => {
+        setComposeDescTab("write");
+        el.composeNotes.focus();
+      });
+
+      el.composeDescPreviewBtn.addEventListener("click", () => {
+        setComposeDescTab("preview");
+      });
+
+      el.composerView.addEventListener("submit", async e => {
+        e.preventDefault();
+        if (state.submitting) return;
+        const title = state.draft.title.trim();
+        if (!title) {
+          el.composeErrorText.textContent = "Title is required.";
+          el.composeError.hidden = false;
+          el.composeTitle.focus();
+          return;
+        }
+        const dup = checkDuplicateMatch();
+        if (dup && !el.dupOverrideChk.checked) {
+          el.composeErrorText.textContent = `Possible duplicate (${dup.repo}#${dup.id}). Check "Submit anyway" or inspect match.`;
+          el.composeError.hidden = false;
+          return;
+        }
+
+        const targetRepo = state.draft.type === "new-idea" ? newIdeaRepo() : state.draft.repo;
+        const sig = `${targetRepo}|${state.draft.type}|${title.toLowerCase()}`;
+        if (state.lastSubmitSig === sig && (Date.now() - state.lastSubmitTs) < 8000) {
+          el.composeErrorText.textContent = "Duplicate submit blocked — identical ticket was just filed.";
+          el.composeError.hidden = false;
+          return;
+        }
+
+        state.submitting = true;
+        el.submitIssueBtn.disabled = true;
+        el.submitIssueBtn.textContent = "Creating…";
+
+        try {
+          const res = await fetch("/api/issues", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              repo: targetRepo,
+              type: state.draft.type,
+              title,
+              description: state.draft.notes.trim(),
+              triage: state.draft.triage
+            })
+          });
+          const data = await res.json();
+          if (!res.ok) throw new Error(data.detail || `HTTP ${res.status}`);
+
+          const created = data.issue;
+          state.items.unshift(created);
+          state.lastSubmitSig = sig;
+          state.lastSubmitTs = Date.now();
+          state.selectedKey = created.key;
+          state.issueExplicit = true;
+          state.draft.type = defaultTicketType();
+          state.draft.repo = state.repo !== "all" ? state.repo : "";
+          state.draft.triage = defaultTriageLabel();
+          state.draft.title = "";
+          state.draft.notes = "";
+          clearDraftStorage();
+          setComposeDescTab("write", { persist: false });
+          el.composeError.hidden = true;
+          el.dupOverrideChk.checked = false;
+          el.micStatusBar.hidden = true;
+          setMode("inspect");
+          syncUrlState({ push: true });
+          showToast(`Created ${created.repo}#${created.id}`, created.html_url);
+        } catch (err) {
+          el.composeErrorText.textContent = `Gitea error: ${err.message} — draft preserved`;
+          el.composeError.hidden = false;
+        } finally {
+          state.submitting = false;
+          el.submitIssueBtn.disabled = false;
+          el.submitIssueBtn.textContent = "Create in Gitea";
+        }
+      });
+
+      dictation.bindEvents();
+      settingsCtrl.bindEvents();
+
+      applyTheme(document.documentElement.getAttribute("data-theme") || "light");
+
+      async function bootstrap() {
+        const params = new URLSearchParams(window.location.search);
+        const authErr = params.get("auth_error") || "";
+        if (authErr) {
+          params.delete("auth_error");
+          const cleanQs = params.toString();
+          window.history.replaceState(
+            {},
+            document.title,
+            cleanQs ? `${window.location.pathname}?${cleanQs}` : window.location.pathname
+          );
+        }
+
+        try {
+          const cfgRes = await fetch("/api/config");
+          if (cfgRes.ok) applyConfig(await cfgRes.json());
+        } catch (_) {}
+
+        if (restoreDraftFromStorage()) {
+          setComposeDescTab(state.composeDescTab, { persist: false });
+        }
+
+        const initialUrl = readUrlState(window.location.search);
+        suppressUrlSync = true;
+        try {
+          state.repo = initialUrl.repo;
+          state.repoExplicit = initialUrl.repo !== "all";
+          state.triage = initialUrl.stage;
+          state.type = initialUrl.type;
+          state.staleOnly = initialUrl.stale;
+          state.search = initialUrl.q;
+          if (initialUrl.sort) {
+            state.sort = initialUrl.sort;
+            state.sortExplicit = true;
+          }
+          state.pendingUrlIssue = initialUrl.issue;
+          state.pendingUrlDesc = initialUrl.desc;
+          state.issueExplicit = Boolean(initialUrl.issue);
+          state.mode = initialUrl.mode;
+          state.composeFullscreen = initialUrl.full;
+          setMobileView(initialUrl.view);
+
+          el.typeFilter.value = state.type;
+          el.searchInput.value = state.search;
+          el.sortSelect.value = state.sort;
+        } finally {
+          suppressUrlSync = false;
+        }
+
+        try {
+          const meRes = await fetch("/api/auth/me");
+          if (meRes.ok) {
+            const me = await meRes.json();
+            if (!me.authenticated) {
+              const msg = authErr || (me.oauth_configured === false
+                ? "OAuth client credentials are not configured on the server."
+                : "");
+              showAuthGate(msg, me.provider || "gitea", me.login_url || "/auth/login");
+              return;
+            }
+            showAppShell(me.user, me.mode);
+            suppressUrlSync = true;
+            try { setMode(state.mode, false, state.composeFullscreen); } finally { suppressUrlSync = false; }
+            await fetchState(true);
+            return;
+          }
+        } catch (_) {}
+
+        showAppShell(null, "token");
+        suppressUrlSync = true;
+        try { setMode(state.mode, false, state.composeFullscreen); } finally { suppressUrlSync = false; }
+        await fetchState(true);
+      }
+
+      bootstrap();
+    })();
+  </script>
+</body>
+</html>

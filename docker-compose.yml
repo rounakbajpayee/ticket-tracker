@@ -1,0 +1,12 @@
+services:
+  ticket-tracker:
+    build: .
+    env_file: .env
+    ports:
+      - "127.0.0.1:8765:8765"
+    volumes:
+      - ticket-tracker-data:/data
+    restart: unless-stopped
+
+volumes:
+  ticket-tracker-data:

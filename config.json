@@ -1,0 +1,91 @@
+{
+  "branding": {
+    "title": "Ticket Tracker",
+    "subtitle": "Gitea",
+    "default_theme": "light"
+  },
+  "typography": {
+    "font_sans": "Figtree",
+    "font_mono": "ui-monospace, SFMono-Regular, Menlo, monospace",
+    "base_font_size_px": 14,
+    "density": "compact",
+    "radius_px": 10
+  },
+  "palettes": {
+    "light": {
+      "page": "#f8f8f6",
+      "card": "#ffffff",
+      "soft": "#f1f1ef",
+      "ink": "#17171a",
+      "ink2": "#48484d",
+      "muted": "#5f5f66",
+      "accent": "#3e63dd",
+      "down": "#c9333a",
+      "warn": "#c98a00",
+      "live": "#12a150"
+    },
+    "dark": {
+      "page": "#0b0b0d",
+      "card": "#141417",
+      "soft": "#1c1c20",
+      "ink": "#f3f3f5",
+      "ink2": "#c4c4ca",
+      "muted": "#94949d",
+      "accent": "#7b96ff",
+      "down": "#ff757a",
+      "warn": "#f6b100",
+      "live": "#34c48b"
+    }
+  },
+  "behavior": {
+    "monitor_default_open": {
+      "desktop": true,
+      "mobile": false
+    },
+    "stale_hours": {
+      "needs-triage": 48,
+      "needs-info": 72
+    },
+    "default_sort": "stale_first",
+    "default_repo_filter": "all",
+    "auto_refresh_seconds": 0,
+    "default_ticket_type": "bug",
+    "default_triage_label": "needs-triage",
+    "compose_default_fullscreen": true,
+    "enable_duplicate_warning": true,
+    "voice_provider": "web_speech",
+    "enable_voice": true
+  },
+  "auth": {
+    "mode": "oauth",
+    "provider": "gitea",
+    "scopes": [
+      "read:user",
+      "read:repository",
+      "write:issue"
+    ],
+    "session_ttl_hours": 168
+  },
+  "routing": {
+    "gitea_url": "https://gitea.example.com",
+    "owner": "auto",
+    "repo_discovery": "auto",
+    "repo_visibility_mode": "denylist",
+    "exclude_repos": [],
+    "include_repos": [],
+    "new_idea_repo": "ideas",
+    "type_labels": [
+      "bug",
+      "feature",
+      "new-idea"
+    ],
+    "triage_labels": [
+      "needs-triage",
+      "needs-info",
+      "ready-for-agent",
+      "ready-for-human",
+      "wontfix"
+    ],
+    "dictation_core_url": "http://127.0.0.1:8790"
+  }
+}

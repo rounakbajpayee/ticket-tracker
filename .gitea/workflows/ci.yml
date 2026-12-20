@@ -1,0 +1,26 @@
+name: ci
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Lint, typecheck, and test
+        run: |
+          set -eu
+          work=$(mktemp -d "${RUNNER_TEMP:-/tmp}/ticket-tracker-ci.XXXXXXXX")
+          trap 'rm -rf -- "$work"' EXIT
+          python3 -m venv "$work/venv"
+          "$work/venv/bin/python" -m pip install --disable-pip-version-check -q -e ".[dev]"
+          "$work/venv/bin/ruff" check src tests app.py
+          "$work/venv/bin/mypy" src app.py
+          "$work/venv/bin/python" -m pytest -q tests

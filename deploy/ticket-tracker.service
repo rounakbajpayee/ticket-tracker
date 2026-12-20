@@ -1,0 +1,24 @@
+[Unit]
+Description=Ticket Tracker (Gitea Intake and Triage UI)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=ticket-tracker
+WorkingDirectory=/opt/ticket-tracker/current
+StateDirectory=ticket-tracker
+StateDirectoryMode=0700
+Environment=TICKET_TRACKER_SESSION_DB=/var/lib/ticket-tracker/sessions.db
+Environment=TICKET_TRACKER_CONFIG_OVERRIDE=/var/lib/ticket-tracker/config.json
+EnvironmentFile=/etc/ticket-tracker/ticket-tracker.env
+ExecStart=/opt/ticket-tracker/venv/bin/python /opt/ticket-tracker/current/app.py --host 127.0.0.1 --port 8765
+Restart=on-failure
+RestartSec=3
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=read-only
+
+[Install]
+WantedBy=multi-user.target
